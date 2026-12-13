@@ -4,6 +4,10 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 [Try the studio](https://nep-one-change.doubledrum16.chatgpt.site) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
+[Watch the 2m 18s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
+
+![The Nếp office-to-dinner studio on a phone](docs/screenshots/cover.jpg)
+
 ## Try without credits
 
 Switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
@@ -34,3 +38,12 @@ The supplier form stores submissions for manual review in a separate D1 table. I
 
 Software under [MIT](LICENSE). See [asset terms](docs/ASSETS.md).
 
+
+
+## Limits and reproducibility
+
+The live account health check and garment upload passed. Person rendering is implemented and mock-tested. A consenting-adult live session on a physical phone remains outstanding. [Verification and browser QA](docs/QA.md) lists exact limitations. Merchant URLs, inventory and charts are synthetic. No orders are accepted.
+
+Run node scripts/images.mjs with no argument to audit exported primary JPEGs. To rebuild from the three original 3 × 2 contact sheets pass the source directory containing tops.png, bottoms.png and outer.png as the first argument and an optional output directory as the second. Crops are specific to this collection. The portal handles individual merchant uploads.
+
+[English Devpost text](docs/DEVPOST.md) · [Timed script](docs/VIDEO.md) · [Design review](docs/review/result2.md) · [Interactive pilot model in Vietnamese](docs/pilot.html)

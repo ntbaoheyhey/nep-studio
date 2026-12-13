@@ -1,0 +1,51 @@
+# Nếp — Two occasions, one change
+
+## Elevator pitch
+
+Going from the office straight to dinner? Keep the trousers you own. Nếp finds two outfits with one change, shows the remaining spend and explains your size for every label.
+
+## Inspiration
+
+A shopper standing in front of a mirror can try one top, keep the trousers and throw on a blazer. Shopping across labels online breaks that simple decision into separate tabs, size systems and baskets. Our question was how to put those decisions back together on a phone.
+
+## What it does
+
+Start with a piece you own or an empty calendar. Tell the bilingual stylist about the day, weather, constraints and budget. Nếp builds from 18 items across three fictional labels and five occasions. The one-change rule keeps the same bottom. Change the top or add or remove a layer. Owned pieces cost zero in the shopping list and shared pieces count once. If a budget is too tight the planner gives the minimum gap.
+
+Check the numbers behind each size against the label’s body chart. Overlapping ranges use your fit preference, missing measurements prompt a question and conflicts stay visible. The final handoff opens the label’s demo product page with your selected size.
+
+## Track and value
+
+**Try-On Commerce.** The endpoint is a purchase decision for a specific product, in a specific size, at a known combined price. A multi-label retailer could test this flow against a normal product page using retained contribution per eligible shopper after returns. No revenue lift has been measured.
+
+## How we built it
+
+React and Vinext render a mobile-first experience on a Worker. The stylist interprets Vietnamese or English locally. A deterministic planner enumerates compatible pieces, checks pins and budgets and ranks exact one-change pairs. D1 stores bounded reservations and supplier submissions. Catalogue boards and AI campaign portraits are explicitly labelled.
+
+An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
+
+## Judging criteria
+
+- **Technological implementation.** Independent enumeration verifies the optimum for every ordered pair of different occasions. Stable job keys, queue timing, shared intermediate results and separate event allowances manage a scarce API.
+- **Design.** A single toggle changes the occasion, the shopping list counts unique purchases, and shoppers can inspect fit evidence before sharing a photograph.
+- **Potential impact.** The value hypothesis is fewer failed shopping decisions and better retained margin for multi-label merchants. The pilot has explicit cost and stop conditions.
+- **Quality of the idea.** A packing constraint doubles as a rendering optimization. Keeping a bottom in both looks means the second request chain can reuse it. We show the cost of limiting a change instead of assuming the convenient option is cheaper.
+
+## Challenges and lessons
+
+Choosing the cheapest first outfit can lock the shopper into a costly second one. Joint search avoids that trap. Equally important, a compelling photo can encourage overconfidence about size. Separating the visual preview and the chart is part of the product.
+
+## Development and testing disclosure
+
+The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. The account and garment upload endpoints were exercised live. Automated person-image tests use mocks. The attached walkthrough stops before a real-person upload. Physical-device latency, garment fidelity and fit accuracy remain unverified.
+
+## Test it
+
+[Open the studio](https://nep-one-change.doubledrum16.chatgpt.site) · [Source, licence and setup](https://github.com/ntbaoheyhey/nep-studio) · [Screenshots](https://github.com/ntbaoheyhey/nep-studio/tree/main/docs/screenshots)
+
+Try Office and Dinner, then Compare. Mark the trousers already owned. Ask for “Office then dinner under 1.5m, no skirts”. Open My fit. For live access only use your own adult photo after reading the processing notice. A limited testing allowance is separate from the public demo. No purchase is needed.
+
+## Next steps
+
+Validate retained garments and elapsed time with consenting adult participants. Connect one retailer’s approved catalogue, live inventory and first-party returns data. Test the shopping outcome before scaling.
+

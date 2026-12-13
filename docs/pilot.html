@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Nếp · Tính hiệu quả thử nghiệm
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      padding: 38px 5vw;
+      background: #fffdfa;
+      color: #2a201e;
+      max-width: 1190px;
+      font:
+        16px/1.5 system-ui,
+        sans-serif;
+    }
+    h1,
+    h2,
+    .mark,
+    b {
+      font-family: Georgia, serif;
+      font-weight: 400;
+      line-height: 1.15;
+    }
+    .mark {
+      font-size: 42px;
+      color: #621d31;
+      letter-spacing: -3px;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 51px);
+      letter-spacing: -1.5px;
+      margin: 22px 0 14px;
+    }
+    h2 {
+      font-size: 27px;
+      margin: 12px 0;
+    }
+    header p {
+      max-width: 760px;
+    }
+    main {
+      display: grid;
+      gap: 40px;
+      grid-template-columns: 1fr 1.16fr;
+      margin-top: 28px;
+      border-top: 1px solid #cfc5bd;
+      padding-top: 25px;
+    }
+    form {
+      display: grid;
+      align-content: start;
+      grid-template-columns: 1fr 1fr;
+      gap: 17px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      background: white;
+      border: 1px solid #baafa7;
+      border-radius: 9px;
+      margin-top: 8px;
+      font: inherit;
+      font-size: 17px;
+      color: #311d1f;
+    }
+    button {
+      border: 1px solid #d8cac5;
+      border-radius: 33px;
+      padding: 12px 20px;
+      background: white;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #ebdfda;
+    }
+    article {
+      background: #59182b;
+      color: #fff9ef;
+      border-radius: 15px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+    }
+    article b {
+      display: block;
+      font-size: 48px;
+      margin: 10px 0;
+    }
+    article p {
+      margin-bottom: 0;
+    }
+    small {
+      font-size: 14px;
+      color: #675953;
+    }
+    section div {
+      border-bottom: 1px solid #e6ded6;
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+      padding: 12px 0;
+    }
+    strong {
+      white-space: nowrap;
+    }
+    aside {
+      background: #f4eee7;
+      padding: 18px 22px;
+      border-radius: 12px;
+      margin-top: 30px;
+    }
+    a {
+      color: #621d31;
+    }
+    form h2,
+    form p,
+    form button {
+      grid-column: 1/-1;
+    }
+    code {
+      font-size: 15px;
+    }
+    @media (max-width: 760px) {
+      main {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      body {
+        padding-top: 20px;
+      }
+      form {
+        gap: 12px;
+      }
+      section div {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <header>
+    <span class="mark">Nếp</span>
+    <h1>Thử đồ có đủ bù chi phí?</h1>
+    <p>
+      Nhập số liệu của một nhà bán lẻ đa thương hiệu trong một tháng. Các số ban đầu là giả định để
+      kiểm tra mô hình. Chưa có báo giá API, hợp đồng hay doanh số thực tế.
+    </p>
+  </header>
+  <main>
+    <form>
+      <h2>Giả định mỗi tháng</h2>
+      <label
+        >Phí thu từ một cửa hàng (USD)<input
+          name="fee"
+          type="number"
+          min="0.01"
+          step="0.01"
+          value="79"
+      /></label>
+      <label
+        >Chi phí mỗi lớp thành công (USD)<input
+          name="cost"
+          type="number"
+          min="0"
+          step="0.001"
+          value="0.12"
+      /></label>
+      <label
+        >Hạn mức lớp mỗi cửa hàng<input name="cap" type="number" min="0" step="1" value="240"
+      /></label>
+      <label
+        >Số lớp mới mỗi phiên thử<input name="steps" type="number" min="0.1" step="0.1" value="3"
+      /></label>
+      <label
+        >Khách đủ điều kiện mỗi cửa hàng<input name="traffic" type="number" min="1" value="2000"
+      /></label>
+      <label
+        >Tỷ lệ muốn thử (%)<input name="take" type="number" min="0" max="100" step="0.1" value="5"
+      /></label>
+      <label
+        >Chi phí phục vụ mỗi cửa hàng (USD)<input
+          name="ops"
+          type="number"
+          min="0"
+          step="0.01"
+          value="15"
+      /></label>
+      <label
+        >Lãi đóng góp của cửa hàng trên một đơn giữ lại (USD)<input
+          name="order"
+          type="number"
+          min="0.01"
+          step="0.01"
+          value="20"
+      /></label>
+      <label
+        >Tổng chi phí cố định (USD)<input name="fixed" type="number" min="0" step="0.01" value="1500"
+      /></label>
+      <label>Số cửa hàng trả phí<input name="shops" type="number" min="0" value="10" /></label>
+      <button type="reset">Khôi phục giả định ban đầu</button>
+    </form>
+    <section aria-live="polite" id="metrics"></section>
+  </main>
+  <aside>
+    <h2>Cách kiểm chứng</h2>
+    <p>
+      Thử nghiệm tại một nhà bán lẻ có hệ thống thanh toán tập trung. Chia ngẫu nhiên khách đủ điều
+      kiện trước khi hiển thị tính năng, tính cả người không mua và phiên bị giới hạn. Đợi hết thời
+      hạn trả hàng rồi so sánh lãi đóng góp mỗi khách giữa hai nhóm. Chỉ đề xuất mở rộng nếu cận dưới
+      của khoảng tin cậy 95% cao hơn phí dịch vụ trên mỗi khách và cửa hàng sẵn sàng ký tiếp.
+    </p>
+    <p>
+      Phần đóng góp của Nếp bằng phí thu trừ chi phí phục vụ và số lớp dùng thực tế nhân đơn giá. Số
+      dư sau chi phí cố định chưa phản ánh thuế, chi phí tìm khách hay lương nếu chưa nhập. Số đơn mua
+      thêm cần thiết giả định chỉ số lượng đơn thay đổi.
+    </p>
+    <small
+      ><a href="https://clothsyai.fabricvton.com/docs/api/endpoints/account"
+        >Liên hệ Clothsy để có giá API</a
+      >. Không quy đổi credit sự kiện thành doanh thu. Tất cả phép tính diễn ra trên máy.</small
+    >
+  </aside>
+  <script>
+    const form = document.querySelector('form'),
+      out = document.querySelector('#metrics')
+    const usd = (x) => x.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+    function calc() {
+      if (!form.checkValidity() || [...new FormData(form).values()].some((v) => !v)) {
+        out.textContent = 'Điền đủ các trường và kiểm tra giới hạn.'
+        return
+      }
+      const { fee, cost, cap, steps, traffic, take, ops, order, fixed, shops } = Object.fromEntries(
+        [...new FormData(form)].map(([k, v]) => [k, +v]),
+      )
+      let requested = Math.round((traffic * take) / 100),
+        served = Math.min(Math.floor(cap / steps), requested),
+        used = served * steps,
+        left = fee - ops - used * cost,
+        full = fee - ops - cap * cost,
+        profit = left * shops - fixed
+      let line = (label, value) => '<div>' + label + '<strong>' + value + '</strong></div>'
+      out.innerHTML =
+        '<article>Đóng góp mỗi cửa hàng trước chi phí cố định<b>' +
+        usd(left) +
+        '</b>Biên đóng góp ' +
+        ((100 * left) / fee).toFixed(1) +
+        '% · dùng ' +
+        used.toFixed(1) +
+        ' lớp<p>' +
+        (full / fee >= 0.4
+          ? 'Qua ngưỡng giả định 40% khi dùng hết gói.'
+          : 'Không qua ngưỡng 40% khi dùng hết gói. Xem lại giá hoặc hạn mức.') +
+        '</p></article><h2>Phía Nếp</h2>' +
+        line('Đóng góp nếu dùng hết hạn mức', usd(full)) +
+        line(
+          'Số cửa hàng để bù chi phí cố định',
+          left > 0 ? Math.ceil(fixed / left) : 'Không khả thi',
+        ) +
+        line('Số dư sau chi phí cố định', usd(profit)) +
+        line('Phiên được phục vụ / có nhu cầu', served + ' / ' + requested) +
+        '<h2>Phía cửa hàng</h2>' +
+        line('Đơn tăng thêm tối thiểu để bù phí', Math.ceil(fee / order)) +
+        line('Mức tăng cần có trên mỗi khách', '$' + (fee / traffic).toFixed(4)) +
+        line('Tăng tỷ lệ đơn giữ lại', ((100 * fee) / order / traffic).toFixed(3) + ' điểm %') +
+        '<p>' +
+        (served
+          ? 'Cần đo hiệu quả trên cả nhóm đủ điều kiện. ' +
+            (requested - served) +
+            ' phiên vượt hạn mức.'
+          : 'Không có phiên thử được phục vụ.') +
+        '</p>'
+    }
+    form.addEventListener('input', calc)
+    form.addEventListener('reset', () => setTimeout(calc, 0))
+    calc()
+  </script>
+</html>
