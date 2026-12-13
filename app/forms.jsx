@@ -4,7 +4,8 @@ import { Camera, Check, Trash2, Download, Upload, LoaderCircle } from 'lucide-re
 import { labels, occasions, byId } from '../lib/catalog.mjs'
 import { validProduct, dims, parseRange } from '../lib/validate.mjs'
 import { previewReport } from '../lib/choice.mjs'
-import { resize, post, sequence } from '../lib/try.mjs'
+import { extras, makeQueue, stepId, progressOf } from '../lib/layers.mjs'
+import { nextInput, resize, post, sequence } from '../lib/try.mjs'
 import { ProductImg, Look, keyFor } from './ui'
 export function errorText(t, code) {
   if (['LIMIT', 'INSUFFICIENT_CREDITS'].includes(code))
@@ -27,6 +28,28 @@ export function errorText(t, code) {
       'Use a clear portrait JPEG or PNG up to 4 MB, at least 320 px wide.',
       'Cần ảnh dọc JPG hoặc PNG tối đa 4 MB, rộng từ 320 px.',
     )
+  if (['RESULT_DOWNLOAD', 'NO_RESULT', 'NETWORK', 'UNAVAILABLE'].includes(code))
+    return t(
+      'Could not retrieve this step. Keep this tab open and retry to reuse finished layers.',
+      'Chưa tải được bước này. Giữ thẻ đang mở và bấm thử lại để dùng tiếp các bước đã xong.',
+    )
+  if (code === 'SESSION')
+    return t(
+      'Allow cookies for this site and reopen the fitting room.',
+      'Hãy cho phép cookie trên trang rồi mở lại phòng thử.',
+    )
+  if (code === 'INVALID_API_KEY')
+    return t('Clothsy could not verify the server key.', 'Clothsy không xác thực được khóa máy chủ.')
+  if (code === 'EXPIRED')
+    return t(
+      'The preview link expired. Choose another photo.',
+      'Liên kết ảnh đã hết hạn. Hãy chọn ảnh khác.',
+    )
+  if (code === 'INVALID_ACCESSORY')
+    return t(
+      'Select one accessory on a plain light background, JPEG or PNG up to 4 MB.',
+      'Chọn ảnh một phụ kiện trên nền sáng trơn, JPEG hoặc PNG tối đa 4 MB.',
+    )
   if (code === 'GARMENT_REJECTED')
     return t('Change this item and try again.', 'Đổi món này rồi thử lại.')
   if (code === 'BAD_CODE')
@@ -46,7 +69,10 @@ export function errorText(t, code) {
 }
 export function Try({
   t,
-  ids,
+  ids: clothes,
+  addons,
+  setAddons,
+  reloadMode,
   photo,
   changePhoto,
   erase,
@@ -68,46 +94,118 @@ export function Try({
   const ref = useRef(null)
   const [review, setReview] = useState(null),
     [source, setSource] = useState('original')
-  const completed = ids.map((_, i) => cache[keyFor(ids.slice(0, i + 1))]).filter(Boolean)
+  const [kind, setKind] = useState('scarf')
+  const [stopping, setStopping] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [preparing, setPreparing] = useState(false)
+  const stop = useRef(false)
+  const queue = makeQueue(
+    clothes.map((k) => byId[k]),
+    addons,
+  )
+  const ids = queue.map(stepId),
+    items = queue.map((x) => (typeof x === 'string' ? byId[x] : x))
+  const { completed, remaining: limit } = progressOf(queue, cache)
   const at = Math.min(review ?? completed.length - 1, completed.length - 1)
-  const next = ids[completed.length]
   const original = source === 'previous' && at > 0 ? completed[at - 1]?.src : photo?.src
-  const result = cache[keyFor(ids)]?.src,
-    limit = ids.filter((_, i) => !cache[keyFor(ids.slice(0, i + 1))]).length
+  const result = limit === 0 ? completed.at(-1)?.src : null
   useEffect(() => () => ref.current?.abort(), [])
+  async function addAccessory(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || busy || preparing) return
+    setPreparing(true)
+    try {
+      const asset = await resize(file, false)
+      const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await asset.arrayBuffer()))
+      const id = kind + '_' + Array.from(bytes, (x) => x.toString(16).padStart(2, '0')).join('')
+      if (addons.some((a) => a.id === id)) {
+        error('DUPLICATE')
+        return
+      }
+      setAddons([
+        ...addons,
+        {
+          ...extras[kind],
+          kind,
+          file: asset,
+          id,
+          category: 'accessory',
+          thumb: URL.createObjectURL(asset),
+        },
+      ])
+      setReview(null)
+      setConsent(false)
+      error('')
+    } catch {
+      error('INVALID_ACCESSORY')
+    } finally {
+      setPreparing(false)
+    }
+  }
+  function removeAccessory(x) {
+    if (busy) return
+    URL.revokeObjectURL(x.thumb)
+    for (const [k, row] of Object.entries(cache)) {
+      if (k.split('-').includes(x.id)) {
+        URL.revokeObjectURL(row.src)
+        delete cache[k]
+      }
+    }
+    setAddons(addons.filter((a) => a.id !== x.id))
+    setReview(null)
+    error('')
+    setConsent(false)
+  }
   async function run() {
-    if (!consent || !photo || busy || !mode.live || !next || ref.current) return
+    if (!consent || !photo || busy || preparing || !mode.live || !limit || ref.current) return
     const abort = new AbortController()
     ref.current = abort
+    stop.current = false
+    setStopping(false)
+    setPaused(false)
     setBusy(true)
+    setReview(null)
     error('')
     time(0)
     let start = Date.now(),
       clock = setInterval(() => time(Math.floor((Date.now() - start) / 1000)), 1000)
     try {
-      await sequence(
-        ids.slice(0, completed.length + 1),
+      const output = await sequence(
+        queue,
         photo.file,
         cache,
         code,
         abort.signal,
         (s) => {
           setStep(s)
-          refresh()
+          if (s.done && !s.reused) {
+            setReview(null)
+            refresh()
+            document.querySelector('dialog .content')?.scrollTo({ top: 0 })
+          }
         },
+        undefined,
+        { prepare: nextInput, shouldStop: () => stop.current },
       )
+      if (!output) setPaused(true)
+      if (output) reloadMode()
     } catch (e) {
       if (!abort.signal.aborted) error(e.message)
     } finally {
       ref.current = null
-      setReview(null)
       clearInterval(clock)
-      document.querySelector('dialog .content')?.scrollTo({ top: 0 })
+      setReview(null)
       setBusy(false)
+      setStopping(false)
       refresh()
+      document.querySelector('dialog .content')?.scrollTo({ top: 0 })
     }
   }
   async function select(e) {
+    if (!e.target.files?.[0]) return
+    setPreparing(true)
+    setConsent(false)
     try {
       const f = await resize(e.target.files?.[0], true)
       changePhoto({ file: f, src: URL.createObjectURL(f) })
@@ -115,15 +213,60 @@ export function Try({
       setStep(null)
     } catch (e) {
       error(e.message)
+    } finally {
+      setPreparing(false)
+      e.target.value = ''
     }
   }
   const viewed = completed[at]
   return (
     <>
+      {busy && (
+        <div className="activeQueue" role="status">
+          <span>
+            <LoaderCircle className="spin" />{' '}
+            {stopping
+              ? t('Finishing this step', 'Đang hoàn tất bước này')
+              : step?.waiting
+                ? t('Queued', 'Chờ đến lượt')
+                : t('Trying on', 'Đang thử')}{' '}
+            · {Math.min((step?.i ?? 0) + 1, ids.length)}/{ids.length} · {elapsed}s
+          </span>
+          <progress max={ids.length} value={completed.length} />
+          <button
+            className="link"
+            disabled={stopping}
+            onClick={() => {
+              stop.current = true
+              setStopping(true)
+            }}
+          >
+            {t('Stop after this piece', 'Dừng sau món này')}
+          </button>
+        </div>
+      )}
+      {err && (
+        <p className="warning" role="alert">
+          {err === 'DUPLICATE'
+            ? t('This piece is already in your queue.', 'Món này đã có trong danh sách.')
+            : errorText(t, err)}
+        </p>
+      )}
+      {paused && (
+        <p role="status">
+          {t(
+            'Paused. Completed photos are ready to download.',
+            'Đã dừng. Bạn có thể tải các ảnh đã xong.',
+          )}
+        </p>
+      )}
       {viewed ? (
         <section className="layerReview">
           <small>
-            {t('Review each layer', 'Kiểm tra từng lớp')} · {at + 1}/{ids.length}
+            {result && at === ids.length - 1
+              ? t('Outfit ready', 'Đã thử xong cả bộ')
+              : t('AI preview', 'Ảnh thử AI')}{' '}
+            · {at + 1}/{ids.length}
           </small>
           <div className="grid2 photos">
             <figure>
@@ -155,7 +298,9 @@ export function Try({
           <div className="chips">
             {completed.map((r, i) => (
               <button className="chip" key={i} onClick={() => setReview(i)} aria-pressed={at === i}>
-                {t(...labels[byId[ids[i]].category])}
+                {items[i].category === 'accessory'
+                  ? t(items[i].en, items[i].vi)
+                  : t(...labels[items[i].category])}
               </button>
             ))}
           </div>
@@ -172,8 +317,8 @@ export function Try({
           )}
           <p>
             {t(
-              'Check the face, color and kept pieces. Real fit may differ. Each next step needs your approval.',
-              'Kiểm tra khuôn mặt, màu và món cần giữ. Độ vừa thực tế có thể khác. Mỗi bước tiếp theo cần bạn đồng ý.',
+              'Check the face, color and previous pieces. Real fit may differ.',
+              'Kiểm tra khuôn mặt, màu và món cần giữ. Độ vừa thực tế có thể khác.',
             )}
           </p>
           <details>
@@ -210,15 +355,16 @@ export function Try({
               {t('Export timings without images', 'Tải thời gian, không kèm ảnh')}
             </a>
           </details>
-          <a className="chip" href={viewed.src} download="nep-clothsy">
+          <a
+            className="chip"
+            href={viewed.src}
+            download={'nep-clothsy-' + (at + 1) + '.' + (viewed.file.type.split('/')[1] || 'jpg')}
+          >
             <Download />
-            {t('Save original', 'Lưu bản gốc')}
+            {result && at === ids.length - 1
+              ? t('Download outfit', 'Tải ảnh cả bộ')
+              : t('Save this step', 'Tải ảnh bước này')}
           </a>
-          {!result && (
-            <button className="link" disabled={busy} onClick={() => open('')}>
-              {t('Stop here', 'Dừng tại đây')}
-            </button>
-          )}
         </section>
       ) : (
         <>
@@ -270,13 +416,16 @@ export function Try({
           </label>
         </>
       )}
+      <h3>
+        {t('Try-on order', 'Thứ tự thử')} · {ids.length}
+      </h3>
       <div className="progress" aria-busy={busy}>
         {ids.map((id, i) => {
           let c = cache[keyFor(ids.slice(0, i + 1))]
           return (
             <div className="flex" key={id}>
-              <ProductImg p={byId[id]} t={t} />
-              {t(byId[id].en, byId[id].vi)}
+              <ProductImg p={items[i]} t={t} />
+              {t(items[i].en, items[i].vi)}
               <span className="push">
                 {c ? (
                   <>
@@ -288,10 +437,51 @@ export function Try({
                   i + 1
                 )}
               </span>
+              {items[i].kind && !busy && (
+                <button
+                  className="ico"
+                  aria-label={t('Remove ', 'Bỏ ') + t(items[i].en, items[i].vi)}
+                  onClick={() => removeAccessory(items[i])}
+                >
+                  <Trash2 />
+                </button>
+              )}
             </div>
           )
         })}
       </div>
+      {!busy && (
+        <details className="accessories">
+          <summary>{t('Add an accessory · Experimental', 'Thêm phụ kiện · Thử nghiệm')}</summary>
+          <p>
+            {t(
+              'One item per photo, front view on white, no people. Support varies by item. Each successful accessory costs one extra credit.',
+              'Mỗi ảnh một món trên nền trắng, chụp chính diện, không có người. Khả năng hỗ trợ tùy món. Mỗi phụ kiện tạo thành công tốn thêm một credit.',
+            )}
+          </p>
+          <label>
+            {t('Accessory', 'Phụ kiện')}
+            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+              {Object.entries(extras).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {t(v.en, v.vi)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="upload">
+            <Upload />
+            {t('Choose item photo', 'Chọn ảnh phụ kiện')}
+            <input
+              aria-label={t('Accessory photo', 'Ảnh phụ kiện')}
+              type="file"
+              accept="image/jpeg,image/png"
+              disabled={preparing}
+              onChange={addAccessory}
+            />
+          </label>
+        </details>
+      )}
       <p className="muted">
         {t(
           'Photo and results stay in this tab until cleared or closed. Download any result to keep it. Clothsy uploads can remain for 35 days and review copies for 90 days. To request earlier removal, contact ',
@@ -309,8 +499,8 @@ export function Try({
               onChange={(e) => setConsent(e.target.checked)}
             />
             {t(
-              'I am an adult. This is my photo, I have the rights, and I agree to Clothsy processing it for this try-on and keeping review copies for 90 days.',
-              'Tôi đã thành niên, có quyền dùng ảnh của mình và đồng ý để Clothsy xử lý ảnh thử đồ, lưu bản kiểm tra 90 ngày.',
+              'I am an adult and have rights to these photos. I agree to Clothsy processing my photo and all listed pieces in sequence, and retaining review copies for 90 days.',
+              'Tôi đã thành niên và có quyền sử dụng các ảnh này. Tôi đồng ý để Clothsy thử lần lượt mọi món trong danh sách trên ảnh của mình và giữ bản kiểm tra 90 ngày.',
             )}
           </label>
           <details>
@@ -334,39 +524,29 @@ export function Try({
           ) : !code && mode.available < limit ? (
             <p className="warning">{errorText(t, 'LIMIT')}</p>
           ) : null}
-          <p className="muted">
-            {limit}{' '}
-            {t(
-              'steps left. Each request adds only one piece.',
-              'bước còn lại. Mỗi lần tạo chỉ thêm một món.',
-            )}
-          </p>
-          <p role="status">
-            {busy
-              ? (step?.waiting ? t('Queued', 'Đang xếp hàng') : t('Rendering', 'Đang tạo ảnh')) +
-                ' · ' +
-                (1 + (step?.i || 0)) +
-                '/' +
-                ids.length +
-                ' · ' +
-                elapsed +
-                's'
-              : err
-                ? errorText(t, err)
-                : ''}
-          </p>
-          <button
-            className="primary wide"
-            disabled={busy || !photo || !consent || !mode.live || (!code && mode.available < limit)}
-            onClick={run}
-          >
-            {completed.length ? t('Continue', 'Tiếp tục') : t('Generate preview', 'Tạo ảnh thử')} ·{' '}
-            {t(...labels[byId[next].category])} · 1 credit
-          </button>
-          {busy && (
-            <button className="link" onClick={() => ref.current?.abort()}>
-              {t('Stop after current request', 'Dừng sau yêu cầu hiện tại')}
-            </button>
+          {!busy && (
+            <>
+              <p className="muted">
+                {t(
+                  'One confirmation runs the remaining pieces in order. Keep this tab open.',
+                  'Xác nhận một lần để thử lần lượt các món còn lại. Giữ thẻ này mở.',
+                )}
+              </p>
+              <button
+                className="primary wide"
+                disabled={
+                  !photo || !consent || preparing || !mode.live || (!code && mode.available < limit)
+                }
+                onClick={run}
+              >
+                {preparing
+                  ? t('Preparing…', 'Đang chuẩn bị…')
+                  : err || completed.length
+                    ? t('Continue outfit', 'Thử tiếp')
+                    : t('Try full outfit', 'Thử cả bộ')}{' '}
+                · {limit} {limit === 1 ? 'credit' : 'credits'}
+              </button>
+            </>
           )}
         </>
       )}

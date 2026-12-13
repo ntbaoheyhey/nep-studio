@@ -111,6 +111,7 @@ export default function Home() {
     [saved, save] = useState([]),
     [prev, P] = useState(null),
     [which, W] = useState('')
+  const [addons, setAddons] = useState([])
   const [photo, setPhoto] = useState(null),
     [consent, C] = useState(false),
     [code, J] = useState(''),
@@ -198,7 +199,13 @@ export default function Home() {
     P(null)
     close()
   }
-  const result = (arr) => cache.current[keyFor(arr)]?.src
+  const result = (arr) => {
+    const keys = [...arr, ...addons.map((a) => a.id)]
+    for (let n = keys.length; n >= arr.length; n--) {
+      const row = cache.current[keyFor(keys.slice(0, n))]
+      if (row) return row.src
+    }
+  }
   const fav = saved.some((x) => keyFor(x.a) === keyFor(ids))
   const like = () => {
     let next = fav
@@ -211,6 +218,8 @@ export default function Home() {
     for (let r of Object.values(cache.current)) URL.revokeObjectURL(r.src)
     if (photo) URL.revokeObjectURL(photo.src)
     cache.current = {}
+    addons.forEach((a) => URL.revokeObjectURL(a.thumb))
+    setAddons([])
     setPhoto(null)
     C(false)
     J('')
@@ -608,6 +617,9 @@ export default function Home() {
           {modal === 'brand' && <Brand t={t} />}
           {modal === 'try' && (
             <Try
+              addons={addons}
+              setAddons={setAddons}
+              reloadMode={load}
               {...{ t, ids, photo, consent, code, erase, mode, refresh, busy, setBusy }}
               cache={cache.current}
               changePhoto={(f) => {
