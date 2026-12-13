@@ -4,7 +4,7 @@ Generated with the built-in OpenAI image generation tool for this project on 13 
 
 - public/img/story.webp and evening.webp show a fictitious adult in t1 and b1, with o1 added for the second image. These are labeled campaign illustrations, never a Clothsy result or consented upload.
 - public/img/t1 through t6, b1 through b6, o1 through o6, in JPEG (primary) and WebP (display), correspond to the positions in each source sheet in reading order. All 18 are isolated and checked separately. Only primary JPEGs reach Clothsy.
-- Favicon and pose diagram drawn for Nếp. Icons from lucide-react under ISC. System fonts. UI captures use only these assets. No recorded music or customer photographs.
+- Favicon and pose diagram drawn for Nếp. Icons from lucide-react under ISC. DM Sans and Newsreader from Fontsource under OFL. See included license files. UI captures use only these assets. No recorded music or customer photographs.
 
 ### Built-in prompts
 #### story

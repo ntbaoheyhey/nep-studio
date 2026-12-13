@@ -1,0 +1,110 @@
+'use client'
+import {useState,useRef,useEffect} from 'react'
+import {X,Check,ShoppingBag,ArrowLeftRight,Plus,Pin,SlidersHorizontal,Heart,Send,Sun,Moon,BriefcaseBusiness,CalendarDays,Plane,Coffee,PartyPopper,Info} from 'lucide-react'
+import {catalog,byId,labels,occasions} from '../lib/catalog.mjs'
+import {advise,cost,unique,total,plan,parse,points,layers} from '../lib/engine.mjs'
+import {dims} from '../lib/validate.mjs'
+export const money=n=>Number(n).toLocaleString('vi-VN')+' ₫'
+export const ocIcon={work:BriefcaseBusiness,dinner:Moon,weekend:Coffee,event:PartyPopper,travel:Plane}
+export const showIds=ids=>[ids[1],ids[0],ids[2]].filter(Boolean)
+export const keyFor=ids=>ids.join('-')
+export function Sheet({title,close,children,big=false,t}){
+ const el=useRef()
+ useEffect(()=>{let e=el.current;e.showModal();let o=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{e.close();document.body.style.overflow=o}},[])
+ return <dialog ref={el} aria-label={title} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===el.current)close()}} className={big?'big':''}>
+ <div className="tray"><div className="sheethead"><h2>{title}</h2><button aria-label={t('Close','Đóng')} className="ico" onClick={close}><X/></button></div>
+ <div className="content">{children}</div></div></dialog>
+}
+export function Look({ids,t,result,small=false}){
+ const k=keyFor(ids),hero={'b1-t1':'story','b1-t1-o1':'evening'}[k]
+ const caption=result?t('AI try-on · Clothsy','Ảnh thử AI · Clothsy'):hero?t('AI editorial','Ảnh mẫu AI'):t('Outfit board','Bảng phối đồ')
+ return <div className={'look '+(small?'mini ':'')+(result?'personal':'')}>
+ {hero||result?<img className="scene" key={result||hero} src={result||'/img/'+hero+'.webp'} alt={caption+' · '+ids.map(id=>t(byId[id].en,byId[id].vi)).join(', ')} fetchPriority={small?'auto':'high'}/>:<div className={'board '+(ids[2]?'three':'')}>{showIds(ids).map(id=><img className={byId[id].category} key={id} alt={t(byId[id].en,byId[id].vi)} src={byId[id].thumb}/>)}</div>}
+ <span className="caption">{caption}</span></div>
+}
+export function ProductImg({p,t}){return <div className="swatch"><img src={p.thumb} loading="lazy" alt={t(p.en,p.vi)}/></div>}
+export function Occasions({t,value,set,exclude}){
+ return <div className="chips">{Object.entries(occasions).filter(([k])=>k!==exclude).map(([k,s])=>{let Icon=ocIcon[k];return <button key={k} aria-pressed={value===k} className="chip" onClick={()=>set(k)}><Icon/>{t(...s)}</button>})}</div>
+}
+export function Profile({t,body,update,all,selected,setSize,open}){
+ const [form,setForm]=useState(body)
+ const [err,setErr]=useState('')
+ function apply(e){e.preventDefault();update(form);setErr(t('Saved on this device.','Đã lưu trên máy.'))}
+ return <>
+ <p>{t('Use your body measurements in cm. Measure over a thin layer with a level tape.','Nhập số đo cơ thể (cm). Đo sát qua lớp áo mỏng, giữ dây ngang.')}</p>
+ <form onSubmit={apply}><div className="grid3">{['chest','waist','hips'].map(k=><label key={k}>{t(...labels[k])}<input type="number" min="30" max="240" step=".1" placeholder="cm" inputMode="decimal" value={form[k]||''} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}</div>
+ <div className="chips">{['slim','regular','relaxed'].map(k=><button type="button" key={k} className="chip" aria-pressed={(form.fit||'regular')===k} onClick={()=>setForm({...form,fit:k})}>{t(...labels[k])}</button>)}</div>
+ <div className="flex"><button className="primary grow">{t('Save my fit','Lưu số đo')}</button><button type="button" className="link" onClick={()=>{setForm({});update({});setErr('')}}>{t('Clear','Xóa')}</button></div><p role="status">{err}</p></form>
+ <p className="muted">{t('Recommendations use each label’s body ranges. Fit preference breaks ties. Length is a garment measurement.','Mỗi hãng dùng khoảng số đo riêng. Ưu tiên dáng khi có hai cỡ cùng vừa. Chiều dài đo trên trang phục.')}</p>
+ {all.map(id=>{let p=byId[id],a=advise(p,form)
+ return <section className="fit" key={id}>
+ <div className="flex"><ProductImg p={p} t={t}/><div><small>{p.brand}</small><h3>{t(p.en,p.vi)}</h3></div></div>
+ {a.row?<><b>{t('Suggested','Đề xuất')} · {a.row.label}</b>
+ {a.details.map(d=><p key={d.field}>{t(...labels[d.field])} {form[d.field]} / {d.range.join('–')} cm · {d.edge==='room'?t('roomier end','thiên rộng'):d.edge==='snug'?t('closer fit','thiên ôm'):t('within range','vừa khoảng')}</p>)}</>:<p className="warning">{a.state==='missing'?t('Add ','Cần thêm ')+a.missing.map(k=>t(...labels[k])).join(', '):t('No single size covers these measurements. Try a different cut.','Không cỡ nào khớp mọi số đo. Hãy thử phom khác.')}</p>}
+ <div className="chips">{p.chart.map(r=><button aria-pressed={(selected[id]||a.row?.label)===r.label} className="chip size" key={r.label} onClick={()=>setSize(id,r.label)}>{r.label}</button>)}</div>
+ <details><summary>{t('Size chart','Bảng cỡ')} · cm</summary><table><thead><tr><th>{t('Size','Cỡ')}</th>{[...dims(p.category),'length'].map(k=><th key={k}>{t(...labels[k])}</th>)}</tr></thead>
+ <tbody>{p.chart.map(r=><tr key={r.label}><td>{r.label}</td>{dims(p.category).map(k=><td key={k}>{r[k].join('–')}</td>)}<td>{r.length}</td></tr>)}</tbody></table></details></section>})}
+ <button className="primary wide" onClick={()=>{update(form);open('plan')}}>{t('Find looks with my sizes','Phối theo số đo')}</button></>
+}
+export function Catalog({t,q,ids,apply,swap,setModal,owned,toggleOwned}){
+ const [pins,setPins]=useState(swap?ids.filter(id=>byId[id].category!==swap):q.pins||[])
+ const [tab,setTab]=useState(swap||'top')
+ const [pick,setPick]=useState(null)
+ const [first,setFirst]=useState(q.first)
+ const next={...q,first,pins,nextPins:[],layer:pins.some(id=>id[0]==='o')?'on':swap==='outer'&&pick==='remove'?'off':'auto',nextLayer:'auto'}
+ const r=plan(next)
+ return <>
+ {!swap?<><p>{t('Pin pieces to keep in your first look. We’ll find the rest.','Ghim món muốn giữ ở bộ đầu. Nếp sẽ phối phần còn lại.')}</p>
+ <Occasions t={t} value={first} set={setFirst}/><div className="segments">{['top','bottom','outer'].map(k=><button key={k} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t(...labels[k])}</button>)}</div></>:<p>{t('Keep the other pieces and replace this one. The second look will adapt.','Giữ các món khác và đổi món này. Bộ tiếp theo sẽ được phối lại.')}</p>}
+ {swap==='outer'&&ids.length===3&&<button className="chip" aria-pressed={pick==='remove'} onClick={()=>{setPins(pins.filter(id=>id[0]!=='o'));setPick('remove')}}>{t('Remove layer','Bỏ áo khoác')}</button>}
+ <div className="products">{catalog.filter(p=>p.category===tab).map(p=>{
+ const active=pins.includes(p.id)
+ return <div className={'tile '+(active?'picked':'')} key={p.id}>
+ <button aria-pressed={active} onClick={()=>{setPins([...pins.filter(id=>byId[id].category!==tab),...(active?[]:[p.id])]);setPick(active?null:p.id)}}>
+ <ProductImg p={p} t={t}/><span className="tag">{active?<Check/>:<Plus/>}</span><small>{p.brand}</small><strong>{t(p.en,p.vi)}</strong>{money(p.price)}</button>
+ <button className="own" aria-pressed={owned.includes(p.id)} onClick={()=>toggleOwned(p.id)}>{owned.includes(p.id)?'✓ ':''}{t('Already own','Tôi đã có')}</button>
+ </div>})}</div>
+ <div className="foot">
+ {r.error&&<p role="status">{reason(t,r)}</p>}
+ <div className="flex"><button className="secondary" onClick={()=>setModal('plan')}>{t('Edit plan','Sửa lịch')}</button><button disabled={!!r.error||!!swap&&!pick} className="primary grow" onClick={()=>apply(next,r.options[0])}>{swap?t('Use change','Áp dụng'):t('Complete look','Phối đồ')+' · '+pins.length}</button></div></div></>
+}
+export function reason(t,r){
+ return ({budget:t('Minimum spend ','Tối thiểu ')+money(r.min)+t('. Add ','. Cần thêm ')+money(r.gap),change:t('No one-change pair. Try one occasion or unpin a piece.','Không có cặp chỉ đổi một món. Bỏ ghim hoặc chọn một dịp.'),body:t('No matching size combination. Check your measurements.','Không có bộ vừa số đo. Hãy kiểm tra số đo.'),weather:t('Try clearing the weather filter.','Thử bỏ lọc thời tiết.'),pins:t('A pinned piece conflicts with this plan. Change the occasion or unpin it.','Món ghim không hợp lịch. Hãy đổi dịp hoặc bỏ ghim.'),layer:t('Try allowing other layers.','Thử thay điều kiện áo khoác.')})[r.error]||t('These filters conflict. Clear a constraint or change the occasion.','Các điều kiện chưa khớp. Bỏ một bộ lọc hoặc đổi dịp.')
+}
+export function Planner({t,q,apply,chat=false,draft={},back}){
+ const [f,setF]=useState({...q,...draft})
+ const [text,setText]=useState('')
+ const [messages,setMessages]=useState([])
+ const [asked,setAsked]=useState(chat&&!draft.first)
+ const result=plan(f)
+ const change=o=>setF({...f,...o})
+ const ask=s=>{
+  if(!s.trim())return
+  let parsed=parse(s),next={...f,...parsed}
+  if(parsed.layer==='off')next.nextLayer='off'
+  if(parsed.first)setAsked(false)
+  setF(next);setText('')
+  const r=plan(next), recommend=r.options[0]
+  const answer=!Object.keys(parsed).length?t('I missed that. Try an occasion, weather or budget in ₫.','Mình chưa hiểu. Bạn thử nói dịp, thời tiết hoặc ngân sách bằng đồng nhé.'):asked&&!parsed.first?t('Where are you headed?','Bạn định đi đâu?'):r.error?reason(t,r):t('I’d pair ','Mình chọn ')+showIds(recommend.a).map(id=>t(byId[id].en,byId[id].vi)).join(' + ')+'. '+(recommend.b.length?t('One change for ','Đổi một món cho ')+t(...occasions[next.second])+'. ':'')+money(recommend.spend)
+  setMessages([...messages.slice(-2),{s,answer}])
+ }
+ return <>
+ {chat&&<><div className="bubble">{t('What’s on your calendar? I can pair two occasions, work around the weather or set a spending limit.','Lịch của bạn thế nào? Mình có thể phối cho hai dịp, theo thời tiết hoặc ngân sách.')}</div>
+ {messages.map(({s,answer},i)=><div key={i}><p className="mine">{s}</p><p className="bubble" role="status">{answer}</p></div>)}
+ <form className="flex" onSubmit={e=>{e.preventDefault();ask(text)}}><input aria-label={t('Message','Tin nhắn')} maxLength={240} placeholder={t('Dinner, no skirts, 1m…','Đi ăn tối, không váy, 1 triệu…')} value={text} onChange={e=>setText(e.target.value)}/><button aria-label={t('Send','Gửi')} className="primary"><Send/></button></form>
+ <div className="chips">{[t('Office then dinner under 1.5m','Đi làm rồi ăn tối dưới 1,5 triệu'),t('Hot weekend, no skirts','Cuối tuần nóng, không váy')].map(s=><button key={s} className="chip" onClick={()=>ask(s)}>{s}</button>)}</div></>}
+ <h3>{t('First occasion','Dịp đầu tiên')}</h3><Occasions t={t} value={asked?'':f.first} set={k=>{setAsked(false);change({first:k,second:f.second===k?'':f.second})}}/>
+ <h3>{t('Second occasion','Dịp thứ hai')} <span className="muted">{t(' · optional',' · tùy chọn')}</span></h3>
+ <Occasions t={t} value={f.second} exclude={f.first} set={k=>change({second:f.second===k?'':k})}/>
+ {f.second&&<button className="link" onClick={()=>change({second:''})}>{t('Just one occasion','Chỉ một dịp')}</button>}
+ <label>{t('Budget for new pieces (₫)','Ngân sách mua mới (₫)')}<input inputMode="numeric" type="number" min={0} placeholder={t('No limit','Không giới hạn')} value={f.budget??''} onChange={e=>change({budget:e.target.value===''?null:Math.max(0,Number(e.target.value))})}/></label>
+ <div className="chips">{['hot','cool'].map(k=><button key={k} className="chip" aria-pressed={f.weather===k} onClick={()=>change({weather:f.weather===k?'':k})}>{t(...labels[k])}</button>)}<button className="chip" aria-pressed={!!f.onlyPants} onClick={()=>change({onlyPants:!f.onlyPants})}>{t('No skirts','Không váy')}</button><button className="chip" aria-pressed={f.layer==='off'} onClick={()=>change({layer:f.layer==='off'?'auto':'off',nextLayer:f.layer==='off'?'auto':'off'})}>{t('No jacket','Không áo khoác')}</button></div>
+ {!!f.pins?.length&&<div className="chips">{f.pins.map(id=><button key={id} className="chip" onClick={()=>change({pins:f.pins.filter(i=>i!==id)})}>{t(byId[id].en,byId[id].vi)} <X/></button>)}</div>}
+ <div className="flex"><button className="link" onClick={()=>setF({first:f.first,second:f.second,body:q.body,owned:q.owned})}>{t('Clear filters & pins','Bỏ lọc và ghim')}</button>
+ <button className="link" onClick={back}>{t('Pick a piece','Chọn một món')}</button></div>
+ {!asked&&<div className="foot" aria-live="polite">{result.error?<p className="warning">{reason(t,result)}</p>:<>
+ <div className="flex">{unique(result.options[0].a,result.options[0].b).map(id=><ProductImg key={id} p={byId[id]} t={t}/>)}<b className="push">{money(result.min)}</b></div>
+ {f.second&&<p className="muted">{t('Cheapest without the one-change rule','Rẻ nhất nếu đổi tùy ý')} · {money(result.baseline)}</p>}
+ <button className="primary wide" onClick={()=>apply(f,result.options[0])}>{t('Use this plan','Chọn phương án này')}</button></>}</div>}
+ </>
+}
