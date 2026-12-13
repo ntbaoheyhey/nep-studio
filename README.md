@@ -4,13 +4,17 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 [Try the studio](https://nep-one-change.doubledrum16.chatgpt.site) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
-[Watch the 2m 18s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
+[Watch the 2m 38s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
 
 ![The Nếp office-to-dinner studio on a phone](docs/screenshots/cover.jpg)
+
+[Independent software evaluation](docs/EVALUATION.md) · [Offline pilot audit](docs/PILOT-AUDIT.md)
 
 ## Try without credits
 
 Switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
+
+Set a budget of 1,700,000 ₫ to see a single-swap fix. At 900,000 ₫ try **Wear it twice**. In the list tap **What if I skip this?** to remove the item from both looks. A backup can be undone. Compare shows the cost of different change rules. Approve each new live layer individually and review the previous image before continuing.
 
 ## Run with Node 24
 

@@ -683,3 +683,26 @@ strong {
 .undo {
   padding: 0 5px;
 }
+
+.content .summary .overlapNote {
+  font-size: 0.875rem;
+  margin: 8px 0 0;
+}
+.strategyRow {
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 14px 0;
+}
+.strategyRow b {
+  font-weight: 580;
+}
+.strategyRow span {
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+}
+.strategyRow small {
+  font-size: 0.875rem;
+}
+.strategyRow + .strategyRow {
+  border-top: 1px solid #cdc5bb;
+}

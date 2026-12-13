@@ -16,3 +16,6 @@ With a $20 retailer contribution per incremental retained order and unchanged ba
 4. Primary endpoint is net merchandise contribution after the entire return window per eligible shopper, including zero orders. Compare the randomized arms by intention to treat. Calculate sample size using pilot variance, 80% power and the break-even effect plus a prespecified margin. At equal allocation a normal approximation is 2 × (1.96 + 0.84)² × variance / detectable difference² shoppers per arm. Simulate allowance exhaustion at actual arrival rates. If traffic is insufficient, use interviews and usability evidence only.
 5. Fix the horizon and return lag in advance, cluster by shopper and account for store effects. Advance only if the lower 95% confidence bound exceeds fee per eligible shopper, quality guardrails hold, supplier terms permit the model and the retailer renews. If the upper bound falls below the fee, stop. Inconclusive evidence cannot support an uplift claim.
 
+
+
+[Offline audit schema and test design](PILOT-AUDIT.md)

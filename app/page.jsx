@@ -657,6 +657,12 @@ export default function Home() {
                       {t('Total', 'Tổng')} {money(moneyTotal)}
                     </b>
                   </div>
+                  <p className="muted overlapNote">
+                    {t(
+                      'The total counts shared pieces once and excludes pieces you own.',
+                      'Tổng tiền chỉ tính món dùng chung một lần và bỏ qua đồ bạn đã có.',
+                    )}
+                  </p>
                 </section>
               )}
               <div className="grid2 compareGrid">

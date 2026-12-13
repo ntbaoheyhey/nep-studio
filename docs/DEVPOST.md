@@ -12,6 +12,8 @@ A shopper standing in front of a mirror can try one top, keep the trousers and t
 
 Start with a piece you own or an empty calendar. Tell the bilingual stylist about the day, weather, constraints and budget. Nếp builds from 18 items across three fictional labels and five occasions. The one-change rule keeps the same bottom. Change the top or add or remove a layer. Owned pieces cost zero in the shopping list and shared pieces count once. If a budget is too tight the planner gives the minimum gap.
 
+Ask “What if I skip this?” and Nếp removes the item from both searches, then shows a replacement basket or explains the constraint. If wearing the same outfit twice is a better option, you can choose it explicitly. If only one item breaks the fit or budget, Nếp can repair both outfits with a single substitution.
+
 Check the numbers behind each size against the label’s body chart. Overlapping ranges use your fit preference, missing measurements prompt a question and conflicts stay visible. The final handoff opens the label’s demo product page with your selected size.
 
 ## Track and value
@@ -22,13 +24,13 @@ Check the numbers behind each size against the label’s body chart. Overlapping
 
 React and Vinext render a mobile-first experience on a Worker. The stylist interprets Vietnamese or English locally. A deterministic planner enumerates compatible pieces, checks pins and budgets and ranks exact one-change pairs. D1 stores bounded reservations and supplier submissions. Catalogue boards and AI campaign portraits are explicitly labelled.
 
-An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
+An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. Every new layer requires a confirmation. Inspect the original and previous step, stop on visible problems and export local timings without photos. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
 
 ## Judging criteria
 
-- **Technological implementation.** Independent enumeration verifies the optimum for every ordered pair of different occasions. Stable job keys, queue timing, shared intermediate results and separate event allowances manage a scarce API.
+- **Technological implementation.** Independent enumeration verifies all 360 single-item deletions across 20 ordered occasion pairs. Stable job keys, queue timing, shared intermediate results and separate event allowances manage a scarce API.
 - **Design.** A single toggle changes the occasion, the shopping list counts unique purchases, and shoppers can inspect fit evidence before sharing a photograph.
-- **Potential impact.** The value hypothesis is fewer failed shopping decisions and better retained margin for multi-label merchants. The pilot has explicit cost and stop conditions.
+- **Potential impact.** Joint planning satisfied the exact change and budget rules in 1,272 of 1,600 constructed cases. Picking each cheapest outfit separately met both in 398. These are algorithm tests with different objectives, not observed shopper outcomes. The pilot has explicit cost and stop conditions.
 - **Quality of the idea.** A packing constraint doubles as a rendering optimization. Keeping a bottom in both looks means the second request chain can reuse it. We show the cost of limiting a change instead of assuming the convenient option is cheaper.
 
 ## Challenges and lessons
