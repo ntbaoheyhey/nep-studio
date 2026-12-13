@@ -113,8 +113,10 @@ export default function Home(){
  <div className="grid2">{compare(look.a,look.first,()=>{S('a');close()})}{both?compare(look.b,look.second,()=>{S('b');close()}):prev?compare(prev[prev.side],prev[prev.side==='a'?'first':'second'],()=>apply(prev.filters,prev),t('Previous','Bộ trước')):alt?compare(alt.a,alt.first,()=>apply(q,alt),t('Alternative','Bộ khác')):null}</div>
  {both&&<section className="receipt"><h3>{t('One change','Đổi một món')}</h3><p>{pairText}</p><p>{t('Keep','Giữ lại')} · {look.a.filter(id=>look.b.includes(id)).map(name).join(', ')}</p>
  <p>{t('New pieces','Tiền mua mới')} · {money(moneyTotal)}</p>
+ {Number.isFinite(list.min)&&<p>{t('Lowest spend with one change','Rẻ nhất khi đổi một món')} · {money(list.min)}</p>}
  <p>{layers(look.a,look.b)} {t('unique render steps vs','bước tạo ảnh thay vì')} {look.a.length+look.b.length} {t('separate steps','bước riêng lẻ')}.</p>
  {Number.isFinite(list.baseline)&&<p>{t('Lowest spend with any number of changes','Giá thấp nhất nếu đổi tùy ý')} · {money(list.baseline)}</p>}</section>}
+ <details><summary>{t('Why these pieces work','Vì sao hợp nhau')}</summary>{ids.map(id=><p key={id}><b>{name(id)}</b> · {why(byId[id],ids,oc,t)}</p>)}</details>
  {prev&&both&&<button className="link" onClick={()=>apply(prev.filters,prev)}>{t('Restore previous look','Quay lại bộ trước')}</button>}
  {alt&&<><h3>{t('Alternative','Phương án khác')}</h3><div className="flex">{unique(alt.a,alt.b).map(id=><ProductImg p={byId[id]} key={id} t={t}/>)}<b className="push">{money(alt.spend)}</b></div>
  <p>{(alt.spend-moneyTotal>0?'+':'')+money(alt.spend-moneyTotal)} · {unique(alt.a,alt.b).map(id=>name(id)+' '+(size(id)||'')).join(', ')}</p>

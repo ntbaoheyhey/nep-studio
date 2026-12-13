@@ -95,7 +95,7 @@ test('polling respects retry delay and consumes returned bytes only',async()=>{
 })
 function mockDB(){
  let db=new DatabaseSync(':memory:')
- db.exec(fs.readFileSync('drizzle/0000_jobs.sql','utf8'))
+ for(const f of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(fs.readFileSync('drizzle/'+f,'utf8'))
  return {prepare(q){let sql=db.prepare(q);return {bind(...a){return {first:async k=>k?sql.get(...a)?.[k]:sql.get(...a),run:async()=>({meta:sql.run(...a)})}}}}}
 }
 test('server gates, idempotency, pool separation, no charge simulation, session deletion',async()=>{
@@ -117,4 +117,18 @@ test('server gates, idempotency, pool separation, no charge simulation, session 
 })
 test('Clothsy backoff preserves retry-after',async()=>{
  await assert.rejects(requestAPI('test','/tryons',{},async()=>Response.json({code:'RATE_LIMITED'},{status:429,headers:{'Retry-After':'8'}})),e=>e.retry===8)
+})
+test('Vietnamese currency, weather and pronouns keep their meanings',()=>{
+ assert.equal(parse('Tôi muốn mặc gì đi làm dưới 1.500.000đ').budget,1500000)
+ assert.deepEqual(parse('Tôi cần áo đi làm'),{first:'work',second:''})
+ assert.equal(parse('Tôi cần quần, không muốn mặc váy').onlyPants,true)
+})
+test('full start queue never sends a try-on',async()=>{
+ const env={DB:mockDB(),CLOTHSY_API_KEY:'test',PUBLIC_LAYERS:20}
+ const now=Date.now(), host='https://demo.example'
+ for(let i=0;i<12;i++)await env.DB.prepare('INSERT INTO usage_tick VALUES (?,?)').bind('starts',now).run()
+ let count=0
+ const file=fs.readFileSync('public/img/b1.jpg')
+ const res=await handle(new Request(host+'/api/start',{method:'POST',body:file,headers:{origin:host,cookie:'nep_sid='+'b'.repeat(36),'x-nep':'1','x-item':'b1','x-consent':'adult-rights-review90'}}),env,async url=>{if(url.endsWith('/tryons'))count++;return Response.json({id:'uploaded'})})
+ assert.equal(res.status,202);assert.equal(count,0)
 })

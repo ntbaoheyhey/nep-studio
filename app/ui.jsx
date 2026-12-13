@@ -51,7 +51,7 @@ export function Catalog({t,q,ids,apply,swap,setModal,owned,toggleOwned}){
  const [tab,setTab]=useState(swap||'top')
  const [pick,setPick]=useState(null)
  const [first,setFirst]=useState(q.first)
- const next={...q,first,pins,nextPins:[],layer:pins.some(id=>id[0]==='o')?'on':swap==='outer'&&pick==='remove'?'off':'auto',nextLayer:'auto'}
+ const next={...q,first,second:first===q.second?'':q.second,pins,nextPins:[],layer:pins.some(id=>id[0]==='o')?'on':swap==='outer'&&pick==='remove'?'off':'auto',nextLayer:'auto'}
  const r=plan(next)
  return <>
  {!swap?<><p>{t('Pin pieces to keep in your first look. We’ll find the rest.','Ghim món muốn giữ ở bộ đầu. Nếp sẽ phối phần còn lại.')}</p>
@@ -65,6 +65,7 @@ export function Catalog({t,q,ids,apply,swap,setModal,owned,toggleOwned}){
  <button className="own" aria-pressed={owned.includes(p.id)} onClick={()=>toggleOwned(p.id)}>{owned.includes(p.id)?'✓ ':''}{t('Already own','Tôi đã có')}</button>
  </div>})}</div>
  <div className="foot">
+ {swap&&pick&&r.options.length>0&&<p className="muted">{t('New pieces, counted once','Mỗi món chỉ tính một lần')} · {money(r.min)}</p>}
  {r.error&&<p role="status">{reason(t,r)}</p>}
  <div className="flex"><button className="secondary" onClick={()=>setModal('plan')}>{t('Edit plan','Sửa lịch')}</button><button disabled={!!r.error||!!swap&&!pick} className="primary grow" onClick={()=>apply(next,r.options[0])}>{swap?t('Use change','Áp dụng'):t('Complete look','Phối đồ')+' · '+pins.length}</button></div></div></>
 }
@@ -100,6 +101,7 @@ export function Planner({t,q,apply,chat=false,draft={},back}){
  <label>{t('Budget for new pieces (₫)','Ngân sách mua mới (₫)')}<input inputMode="numeric" type="number" min={0} placeholder={t('No limit','Không giới hạn')} value={f.budget??''} onChange={e=>change({budget:e.target.value===''?null:Math.max(0,Number(e.target.value))})}/></label>
  <div className="chips">{['hot','cool'].map(k=><button key={k} className="chip" aria-pressed={f.weather===k} onClick={()=>change({weather:f.weather===k?'':k})}>{t(...labels[k])}</button>)}<button className="chip" aria-pressed={!!f.onlyPants} onClick={()=>change({onlyPants:!f.onlyPants})}>{t('No skirts','Không váy')}</button><button className="chip" aria-pressed={f.layer==='off'} onClick={()=>change({layer:f.layer==='off'?'auto':'off',nextLayer:f.layer==='off'?'auto':'off'})}>{t('No jacket','Không áo khoác')}</button></div>
  {!!f.pins?.length&&<div className="chips">{f.pins.map(id=><button key={id} className="chip" onClick={()=>change({pins:f.pins.filter(i=>i!==id)})}>{t(byId[id].en,byId[id].vi)} <X/></button>)}</div>}
+ {(f.style||f.avoid?.length>0)&&<p className="muted">{f.style==='minimal'?t('Minimal','Tối giản'):f.style==='formal'?t('Formal','Trang trọng'):''} {f.avoid?.length>0?(f.avoid.length>2?t('Neutral colors','Màu trung tính'):t('No red','Không màu đỏ')):''}</p>}
  <div className="flex"><button className="link" onClick={()=>setF({first:f.first,second:f.second,body:q.body,owned:q.owned})}>{t('Clear filters & pins','Bỏ lọc và ghim')}</button>
  <button className="link" onClick={back}>{t('Pick a piece','Chọn một món')}</button></div>
  {!asked&&<div className="foot" aria-live="polite">{result.error?<p className="warning">{reason(t,result)}</p>:<>

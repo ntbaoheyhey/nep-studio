@@ -11,6 +11,7 @@ export function errorText(t,code){
  if(code==='BACKGROUND')return t('Use a light background with space around the item.','Dùng nền sáng và chừa khoảng trống quanh món đồ.')
  if(code==='INVALID_IMAGE')return t('Use a clear portrait JPEG or PNG up to 4 MB, at least 320 px wide.','Cần ảnh dọc JPG hoặc PNG tối đa 4 MB, rộng từ 320 px.')
  if(code==='GARMENT_REJECTED')return t('Change this item and try again.','Đổi món này rồi thử lại.')
+ if(code==='BAD_CODE')return t('Check the private access code or leave it blank for public access.','Kiểm tra mã riêng hoặc để trống nếu dùng lượt công khai.')
  if(code==='TIMEOUT')return t('Still processing. Retry this same outfit to check status.','Ảnh đang được xử lý. Thử lại cùng bộ để kiểm tra.')
  return t('Connection interrupted or preview unavailable. Retry the same look.','Mất kết nối hoặc chưa thể thử. Hãy thử lại cùng bộ.')
 }
@@ -88,7 +89,7 @@ export function Brand({t}){
  {[['occasions',occasions],['seasons',{hot:labels.hot,cool:labels.cool}]].map(([n,opts])=><div className="chips" key={n}>{Object.entries(opts).map(([k,x])=><label className="consent" key={k}><input type="checkbox" name={n} value={k}/>{t(...x)}</label>)}</div>)}
  <label>{t('Body chart · size','Bảng cơ thể · cỡ')} / {dims(category).map(k=>t(...labels[k])).join(' / ')} / {t('length','dài')} (cm)<textarea name="chart" rows={3} required placeholder={category==='bottom'?'S 62-69 86-93 91':'S 80-87 62-69 52'}/></label>
  <p>{t('Front view, one whole garment on a plain light background. Flat lay, no people, even light. JPEG or PNG ≤ 4 MB.','Mặt trước, một món nguyên vẹn trên nền sáng trơn. Trải phẳng, không người, sáng đều. JPEG hoặc PNG ≤ 4 MB.')}</p>
- <input type="file" accept="image/jpeg,image/png" onChange={picture} required/>
+ <input aria-label={t('Primary garment photo','Ảnh chính của sản phẩm')} type="file" accept="image/jpeg,image/png" onChange={picture} required/>
  <label className="consent"><input type="checkbox" required/>{t('I confirm image rights, front view, no people, accurate colors and cm ranges.','Tôi xác nhận quyền ảnh, mặt trước, không người, đúng màu và khoảng cm.')}</label>
  <p className="warning" role="alert">{msg}</p><button disabled={busy} className="primary wide">{t('Submit for review','Gửi duyệt')}</button></form>
 }
