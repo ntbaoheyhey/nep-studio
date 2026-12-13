@@ -1,5 +1,6 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { Without, Strategy } from './options'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Sparkles,
   ShoppingBag,
@@ -168,16 +169,34 @@ export default function Home() {
   }
   function apply(f, o) {
     if (!o) return
+    if (f.body && f.body !== body && JSON.stringify(f.body) !== JSON.stringify(body)) update(f.body)
     P({ ...look, side, filters })
     L(o)
-    F(f)
+    const { body: discard, owned: ignored, ...keep } = f
+    F(keep)
     S('a')
     close()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   function choose(k) {
-    D({ first: k, second: '', pins: [], layer: 'auto', nextLayer: 'auto' })
+    D({
+      first: k,
+      second: '',
+      repeat: false,
+      pins: [],
+      nextPins: [],
+      layer: 'auto',
+      nextLayer: 'auto',
+    })
     M('plan')
+  }
+  function undo() {
+    if (!prev) return
+    F(prev.filters)
+    L(prev)
+    S(prev.side)
+    P(null)
+    close()
   }
   const result = (arr) => cache.current[keyFor(arr)]?.src
   const fav = saved.some((x) => keyFor(x.a) === keyFor(ids))
@@ -200,22 +219,35 @@ export default function Home() {
   const [first, second] = [look.first, look.second].map((k) => (k ? t(...occasions[k]) : ''))
   const changed = look.b.filter((k) => !look.a.includes(k)),
     removed = look.a.filter((k) => !look.b.includes(k))
-  const list = plan(q)
+  const list = useMemo(
+    () => plan({ ...filters, first: look.first, second: look.second, owned, body }),
+    [filters, look.first, look.second, owned, body],
+  )
   const alternatives = list.options.filter(
     (o) => keyFor(o.a) !== keyFor(look.a) || keyFor(o.b) !== keyFor(look.b),
   )
   const alt = alternatives[0]
-  const pairText = both
-    ? (changed.length === 0
-        ? t('Take off the ', 'Cởi ') + name(removed[0]).toLowerCase()
-        : removed.length === 0
-          ? t('Add the ', 'Khoác thêm ') + name(changed[0]).toLowerCase()
-          : t('Pack the ', 'Mang theo ') + name(changed[0]).toLowerCase()) +
-      t(' for ', ' cho ') +
-      second.toLowerCase() +
-      '.'
-    : t('Add a second occasion to see what to pack.', 'Thêm dịp thứ hai để biết cần mang theo gì.')
+  const pairText =
+    both && q.repeat
+      ? t(
+          'One outfit covers both occasions. Nothing extra to pack.',
+          'Một bộ hợp cả hai dịp. Không cần mang thêm đồ.',
+        )
+      : both
+        ? (changed.length === 0
+            ? t('Take off the ', 'Cởi ') + name(removed[0]).toLowerCase()
+            : removed.length === 0
+              ? t('Add the ', 'Khoác thêm ') + name(changed[0]).toLowerCase()
+              : t('Pack the ', 'Mang theo ') + name(changed[0]).toLowerCase()) +
+          t(' for ', ' cho ') +
+          second.toLowerCase() +
+          '.'
+        : t(
+            'Add a second occasion to see what to pack.',
+            'Thêm dịp thứ hai để biết cần mang theo gì.',
+          )
   const moneyTotal = total(look, owned)
+  const extra = moneyTotal - cost(look.a, owned)
   const headings = {
     plan: t('Plan your day', 'Lịch của bạn'),
     catalog: swap ? t('Swap a piece', 'Đổi món') : t('The collection', 'Bộ sưu tập'),
@@ -230,6 +262,10 @@ export default function Home() {
     menu: t('Studio menu', 'Trình đơn'),
   }
   function tryOn() {
+    if (conflict || budgetIssue) {
+      M(conflict ? 'profile' : 'plan')
+      return
+    }
     load()
     M('try')
   }
@@ -333,7 +369,11 @@ export default function Home() {
           <div className="editor">
             <div className="flex eyebrow">
               <small>
-                {both ? t('One change collection', 'Đổi một món') : t('Your outfit', 'Bộ đồ của bạn')}
+                {both
+                  ? q.repeat
+                    ? t('Wear it twice', 'Mặc lại cùng một bộ')
+                    : t('One change collection', 'Đổi một món')
+                  : t('Your outfit', 'Bộ đồ của bạn')}
               </small>
               <button className="subtle" onClick={() => M('plan')}>
                 <SlidersHorizontal />
@@ -350,9 +390,42 @@ export default function Home() {
               ) : null}
             </h1>
             <p className="intro">{pairText}</p>
+            {prev && (q.repeat || q.exclude?.length > 0) && (
+              <button onClick={undo} className="link undo">
+                <RefreshCcw />
+                {t('Undo plan change', 'Hoàn tác đổi bộ')}
+              </button>
+            )}
+            <button
+              className={'planCost ' + (both ? 'bill' : '')}
+              onClick={() => M('bag')}
+              aria-live="polite"
+            >
+              {both ? (
+                <>
+                  <span>
+                    {first}
+                    <b>{money(cost(look.a, owned))}</b>
+                  </span>
+                  <span>
+                    {t('Extra for ', 'Thêm cho ') + second.toLowerCase()}
+                    <b>+{money(extra)}</b>
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {t('To buy', 'Cần mua')}
+                  <b>{purchase.length}</b>
+                </span>
+              )}
+              <span>
+                {t('Total', 'Tổng cộng')}
+                <b>{money(moneyTotal)}</b>
+              </span>
+            </button>
             <div className="rowhead">
               <small>
-                {t('In this look', 'Trong bộ này')} · {ids.length}
+                {t(...occasions[oc])} · {money(cost(ids, owned))}
               </small>
               <button className="link" onClick={() => M('profile')}>
                 <Ruler />
@@ -400,23 +473,25 @@ export default function Home() {
               </button>
             )}
             {(conflict || budgetIssue) && (
-              <button className="warning" onClick={() => M('plan')}>
+              <button className="warning" onClick={() => M(conflict ? 'profile' : 'plan')}>
                 {conflict
                   ? t('Size conflict · replan', 'Lệch cỡ · phối lại')
                   : t('Over budget · replan', 'Vượt ngân sách · phối lại')}
               </button>
             )}
-            <div className="total flex">
-              <button onClick={() => M('bag')}>
-                {both ? t('Both looks', 'Cả hai bộ') : t('Total', 'Tổng cộng')} · {purchase.length}{' '}
-                {t('to buy', 'món cần mua')} <ChevronDown />
-              </button>
-              <strong>{money(moneyTotal)}</strong>
-            </div>
             <div className="call">
               <button className="primary grow" onClick={tryOn}>
-                <Camera />
-                {t('Try on me', 'Thử trên ảnh')}
+                {conflict || budgetIssue ? (
+                  <>
+                    <RefreshCcw />
+                    {t('Fix look', 'Sửa bộ đồ')}
+                  </>
+                ) : (
+                  <>
+                    <Camera />
+                    {t('Try on me', 'Thử trên ảnh')}
+                  </>
+                )}
               </button>
               <button className="secondary" onClick={() => M('compare')}>
                 <GalleryHorizontalEnd />
@@ -479,6 +554,7 @@ export default function Home() {
           )}
           {['plan', 'chat'].includes(modal) && (
             <Planner
+              look={look}
               t={t}
               q={q}
               draft={draft}
@@ -517,6 +593,9 @@ export default function Home() {
           )}
           {modal === 'profile' && (
             <Profile
+              look={look}
+              q={q}
+              apply={apply}
               t={t}
               all={all}
               body={body}
@@ -562,7 +641,25 @@ export default function Home() {
           )}
           {modal === 'compare' && (
             <>
-              <div className="grid2">
+              {both && (
+                <section className="summary">
+                  <small>
+                    {q.repeat
+                      ? t('Wear it twice', 'Mặc lại cùng một bộ')
+                      : t('One change', 'Đổi một món')}
+                  </small>
+                  <h3>{pairText}</h3>
+                  <div className="flex">
+                    <b>
+                      {second} +{money(extra)}
+                    </b>
+                    <b>
+                      {t('Total', 'Tổng')} {money(moneyTotal)}
+                    </b>
+                  </div>
+                </section>
+              )}
+              <div className="grid2 compareGrid">
                 {compare(look.a, look.first, () => {
                   S('a')
                   close()
@@ -585,34 +682,26 @@ export default function Home() {
               </div>
               {both && (
                 <section className="receipt">
-                  <h3>{t('One change', 'Đổi một món')}</h3>
-                  <p>{pairText}</p>
                   <p>
-                    {t('Keep', 'Giữ lại')} ·{' '}
+                    <b>{t('Keep', 'Giữ lại')} · </b>
                     {look.a
                       .filter((id) => look.b.includes(id))
                       .map(name)
                       .join(', ')}
                   </p>
-                  <p>
-                    {t('New pieces', 'Tiền mua mới')} · {money(moneyTotal)}
-                  </p>
-                  {Number.isFinite(list.min) && (
-                    <p>
-                      {t('Lowest spend with one change', 'Rẻ nhất khi đổi một món')} ·{' '}
-                      {money(list.min)}
-                    </p>
+                  {Number.isFinite(list.min) && list.min < moneyTotal && (
+                    <button className="link" onClick={() => apply(q, list.options[0])}>
+                      {t('Use a lower-cost pairing', 'Chọn cặp tiết kiệm')} · {money(list.min)}
+                    </button>
                   )}
-                  <p>
-                    {layers(look.a, look.b)} {t('unique render steps vs', 'bước tạo ảnh thay vì')}{' '}
-                    {look.a.length + look.b.length} {t('separate steps', 'bước riêng lẻ')}.
-                  </p>
-                  {Number.isFinite(list.baseline) && (
+                  <details>
+                    <summary>{t('Preview steps', 'Số bước tạo ảnh')}</summary>
                     <p>
-                      {t('Lowest spend with any number of changes', 'Giá thấp nhất nếu đổi tùy ý')} ·{' '}
-                      {money(list.baseline)}
+                      {layers(look.a, look.b)}{' '}
+                      {t('distinct steps, compared with', 'bước khác nhau, thay vì')}{' '}
+                      {look.a.length + look.b.length}.
                     </p>
-                  )}
+                  </details>
                 </section>
               )}
               <details>
@@ -623,12 +712,13 @@ export default function Home() {
                   </p>
                 ))}
               </details>
+              {both && <Strategy t={t} list={list} q={q} current={look} apply={apply} />}
               {prev && both && (
                 <button className="link" onClick={() => apply(prev.filters, prev)}>
                   {t('Restore previous look', 'Quay lại bộ trước')}
                 </button>
               )}
-              {alt && (
+              {alt && (!both || alt.spend >= moneyTotal) && (
                 <>
                   <h3>{t('Alternative', 'Phương án khác')}</h3>
                   <div className="flex">
@@ -694,6 +784,9 @@ export default function Home() {
                       <p className="warning">
                         {t('No size covers your measurements', 'Không cỡ nào khớp')}
                       </p>
+                    )}
+                    {!owned.includes(id) && (
+                      <Without t={t} q={q} look={look} id={id} cache={cache.current} apply={apply} />
                     )}
                     {!owned.includes(id) && (
                       <a

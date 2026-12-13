@@ -1,0 +1,15 @@
+{
+  "cases": 1600,
+  "independentWithinBudget": 1326,
+  "independentWithOneChange": 398,
+  "jointWithOneChange": 1272,
+  "extraFeasible": 874,
+  "noFeasiblePair": 328,
+  "strictPremium": 1126,
+  "samePriceAsUnrestricted": 146,
+  "overLimitWithAPlan": 1260,
+  "repairable": 180,
+  "repeatWithinBudget": 1384,
+  "repeatWorksWhenOneFails": 112,
+  "distinctWorksWhenOneFails": 78
+}

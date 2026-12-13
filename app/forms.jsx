@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react'
 import { Camera, Check, Trash2, Download, Upload, LoaderCircle } from 'lucide-react'
 import { labels, occasions, byId } from '../lib/catalog.mjs'
 import { validProduct, dims, parseRange } from '../lib/validate.mjs'
+import { previewReport } from '../lib/choice.mjs'
 import { resize, post, sequence } from '../lib/try.mjs'
 import { ProductImg, Look, keyFor } from './ui'
 export function errorText(t, code) {
@@ -65,11 +66,17 @@ export function Try({
     [step, setStep] = useState(null),
     [elapsed, time] = useState(0)
   const ref = useRef(null)
+  const [review, setReview] = useState(null),
+    [source, setSource] = useState('original')
+  const completed = ids.map((_, i) => cache[keyFor(ids.slice(0, i + 1))]).filter(Boolean)
+  const at = Math.min(review ?? completed.length - 1, completed.length - 1)
+  const next = ids[completed.length]
+  const original = source === 'previous' && at > 0 ? completed[at - 1]?.src : photo?.src
   const result = cache[keyFor(ids)]?.src,
     limit = ids.filter((_, i) => !cache[keyFor(ids.slice(0, i + 1))]).length
   useEffect(() => () => ref.current?.abort(), [])
   async function run() {
-    if (!consent || !photo || busy || !mode.live) return
+    if (!consent || !photo || busy || !mode.live || !next || ref.current) return
     const abort = new AbortController()
     ref.current = abort
     setBusy(true)
@@ -78,14 +85,24 @@ export function Try({
     let start = Date.now(),
       clock = setInterval(() => time(Math.floor((Date.now() - start) / 1000)), 1000)
     try {
-      await sequence(ids, photo.file, cache, code, abort.signal, (s) => {
-        setStep(s)
-        refresh()
-      })
+      await sequence(
+        ids.slice(0, completed.length + 1),
+        photo.file,
+        cache,
+        code,
+        abort.signal,
+        (s) => {
+          setStep(s)
+          refresh()
+        },
+      )
     } catch (e) {
       if (!abort.signal.aborted) error(e.message)
     } finally {
+      ref.current = null
+      setReview(null)
       clearInterval(clock)
+      document.querySelector('dialog .content')?.scrollTo({ top: 0 })
       setBusy(false)
       refresh()
     }
@@ -100,29 +117,109 @@ export function Try({
       error(e.message)
     }
   }
-  const interim = step && cache[step.key]?.src
+  const viewed = completed[at]
   return (
     <>
-      {result || interim ? (
-        <>
-          <figure>
-            <img
-              className="portrait"
-              src={result || interim}
-              alt={t('AI-generated try-on', 'Ảnh thử tạo bằng AI')}
-            />
-            <figcaption>
+      {viewed ? (
+        <section className="layerReview">
+          <small>
+            {t('Review each layer', 'Kiểm tra từng lớp')} · {at + 1}/{ids.length}
+          </small>
+          <div className="grid2 photos">
+            <figure>
+              <img
+                src={original}
+                alt={
+                  source === 'previous' && at > 0
+                    ? t('Previous AI preview', 'Ảnh AI trước')
+                    : t('Original', 'Ảnh gốc')
+                }
+              />
+              <figcaption>
+                {source === 'previous' && at > 0
+                  ? t('Previous · AI', 'Lớp trước · AI')
+                  : t('Original', 'Ảnh gốc')}
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src={viewed.src}
+                className="portrait"
+                alt={t('AI-generated try-on', 'Ảnh thử tạo bằng AI')}
+              />
+              <figcaption>
+                {t('AI preview', 'Ảnh AI')} · {(viewed.ms / 1000).toFixed(1)}s
+              </figcaption>
+            </figure>
+          </div>
+          <div className="chips">
+            {completed.map((r, i) => (
+              <button className="chip" key={i} onClick={() => setReview(i)} aria-pressed={at === i}>
+                {t(...labels[byId[ids[i]].category])}
+              </button>
+            ))}
+          </div>
+          {at > 0 && (
+            <button
+              className="link"
+              aria-pressed={source === 'previous'}
+              onClick={() => setSource(source === 'previous' ? 'original' : 'previous')}
+            >
+              {source === 'previous'
+                ? t('Compare with original', 'So với ảnh gốc')
+                : t('Compare with previous layer', 'So với lớp trước')}
+            </button>
+          )}
+          <p>
+            {t(
+              'Check the face, color and kept pieces. Real fit may differ. Each next step needs your approval.',
+              'Kiểm tra khuôn mặt, màu và món cần giữ. Độ vừa thực tế có thể khác. Mỗi bước tiếp theo cần bạn đồng ý.',
+            )}
+          </p>
+          <details>
+            <summary>{t('Review quality and timing', 'Đánh giá ảnh và thời gian')}</summary>
+            <p>
               {t(
-                'AI-generated try-on · Color, drape and fit may vary.',
-                'Ảnh thử bằng AI · Màu, phom và độ vừa có thể khác.',
+                'Do the face, color and previous pieces still look right? Your answer stays on this device.',
+                'Khuôn mặt, màu sắc và đồ đã mặc còn đúng không? Đánh giá chỉ lưu tại máy.',
               )}
-            </figcaption>
-          </figure>
-          <a className="chip" href={result || interim} download="nep-clothsy">
+            </p>
+            <div className="chips">
+              {['acceptable', 'problem'].map((k) => (
+                <button
+                  key={k}
+                  className="chip"
+                  aria-pressed={viewed.assessment === k}
+                  onClick={() => {
+                    viewed.assessment = k
+                    refresh()
+                  }}
+                >
+                  {k === 'acceptable' ? t('Looks right', 'Phù hợp') : t('Issue visible', 'Có lỗi')}
+                </button>
+              ))}
+            </div>
+            <a
+              className="link"
+              download="nep-preview.json"
+              href={
+                'data:application/json;charset=utf-8,' +
+                encodeURIComponent(JSON.stringify(previewReport(ids, cache), null, 2))
+              }
+            >
+              {t('Export timings without images', 'Tải thời gian, không kèm ảnh')}
+            </a>
+          </details>
+          <a className="chip" href={viewed.src} download="nep-clothsy">
             <Download />
             {t('Save original', 'Lưu bản gốc')}
           </a>
-        </>
+          {!result && (
+            <button className="link" disabled={busy} onClick={() => open('')}>
+              {t('Stop here', 'Dừng tại đây')}
+            </button>
+          )}
+        </section>
       ) : (
         <>
           <div className="guidance">
@@ -173,7 +270,7 @@ export function Try({
           </label>
         </>
       )}
-      <div className="progress">
+      <div className="progress" aria-busy={busy}>
         {ids.map((id, i) => {
           let c = cache[keyFor(ids.slice(0, i + 1))]
           return (
@@ -219,6 +316,7 @@ export function Try({
           <details>
             <summary>{t('Judge access', 'Lượt giám khảo')}</summary>
             <input
+              aria-label={t('Judge code', 'Mã giám khảo')}
               autoComplete="off"
               placeholder={t('Access code', 'Mã truy cập')}
               type="password"
@@ -236,7 +334,14 @@ export function Try({
           ) : !code && mode.available < limit ? (
             <p className="warning">{errorText(t, 'LIMIT')}</p>
           ) : null}
-          <p aria-live="polite">
+          <p className="muted">
+            {limit}{' '}
+            {t(
+              'steps left. Each request adds only one piece.',
+              'bước còn lại. Mỗi lần tạo chỉ thêm một món.',
+            )}
+          </p>
+          <p role="status">
             {busy
               ? (step?.waiting ? t('Queued', 'Đang xếp hàng') : t('Rendering', 'Đang tạo ảnh')) +
                 ' · ' +
@@ -255,7 +360,8 @@ export function Try({
             disabled={busy || !photo || !consent || !mode.live || (!code && mode.available < limit)}
             onClick={run}
           >
-            {t('Generate preview', 'Tạo ảnh thử')} · {limit} {t('new layers', 'lớp mới')}
+            {completed.length ? t('Continue', 'Tiếp tục') : t('Generate preview', 'Tạo ảnh thử')} ·{' '}
+            {t(...labels[byId[next].category])} · 1 credit
           </button>
           {busy && (
             <button className="link" onClick={() => ref.current?.abort()}>
@@ -275,6 +381,8 @@ export function Try({
           className="link danger"
           onClick={() => {
             setStep(null)
+            setReview(null)
+            setSource('original')
             erase()
           }}
         >

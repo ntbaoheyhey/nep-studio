@@ -1,4 +1,7 @@
 'use client'
+import { Strategy } from './options'
+import { Repair } from './repair'
+import { recover } from '../lib/repair.mjs'
 import { useState, useRef, useEffect } from 'react'
 import {
   X,
@@ -35,13 +38,15 @@ export const keyFor = (ids) => ids.join('-')
 export function Sheet({ title, close, children, big = false, t }) {
   const el = useRef()
   useEffect(() => {
-    let e = el.current
+    let e = el.current,
+      trigger = document.activeElement
     e.showModal()
     let o = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       e.close()
       document.body.style.overflow = o
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
     }
   }, [])
   return (
@@ -64,7 +69,23 @@ export function Sheet({ title, close, children, big = false, t }) {
             <X />
           </button>
         </div>
-        <div className="content">{children}</div>
+        <div
+          className="content"
+          onFocusCapture={(event) => {
+            const node = event.target,
+              host = event.currentTarget
+            requestAnimationFrame(() => {
+              if (!node.isConnected || node.closest('.foot')) return
+              const bounds = node.getBoundingClientRect(),
+                area = host.getBoundingClientRect()
+              const edge = host.querySelector('.foot')?.getBoundingClientRect().top || area.bottom
+              if (bounds.bottom > edge - 8) host.scrollBy(0, bounds.bottom - edge + 14)
+              else if (bounds.top < area.top + 8) host.scrollBy(0, bounds.top - area.top - 14)
+            })
+          }}
+        >
+          {children}
+        </div>
       </div>
     </dialog>
   )
@@ -127,7 +148,18 @@ export function Occasions({ t, value, set, exclude }) {
     </div>
   )
 }
-export function Profile({ t, body, update, all, selected, setSize, open }) {
+export function Profile({
+  t,
+  look,
+  q,
+  apply: applyLook,
+  body,
+  update,
+  all,
+  selected,
+  setSize,
+  open,
+}) {
   const [form, setForm] = useState(body)
   const [err, setErr] = useState('')
   function apply(e) {
@@ -190,6 +222,16 @@ export function Profile({ t, body, update, all, selected, setSize, open }) {
         </div>
         <p role="status">{err}</p>
       </form>
+      <Repair
+        t={t}
+        look={look}
+        q={{ ...q, body: form }}
+        measure={() => document.querySelector('dialog input[type=number]:placeholder-shown')?.focus()}
+        accept={(f, o) => {
+          update(form)
+          applyLook(f, o)
+        }}
+      />
       <p className="muted">
         {t(
           'Recommendations use each label’s body ranges. Fit preference breaks ties. Length is a garment measurement.',
@@ -408,6 +450,10 @@ export function reason(t, r) {
     {
       budget:
         t('Minimum spend ', 'Tối thiểu ') + money(r.min) + t('. Add ', '. Cần thêm ') + money(r.gap),
+      repeat: t(
+        'No identical outfit fits both occasions. Switch back to one change.',
+        'Không thể mặc lại cùng bộ. Hãy chuyển về đổi một món.',
+      ),
       change: t(
         'No one-change pair. Try one occasion or unpin a piece.',
         'Không có cặp chỉ đổi một món. Bỏ ghim hoặc chọn một dịp.',
@@ -429,19 +475,25 @@ export function reason(t, r) {
     )
   )
 }
-export function Planner({ t, q, apply, chat = false, draft = {}, back }) {
+export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
   const [f, setF] = useState({ ...q, ...draft })
   const [text, setText] = useState('')
   const [messages, setMessages] = useState([])
   const [asked, setAsked] = useState(chat && !draft.first)
   const result = plan(f)
+  const [skip, skipRepair] = useState(null)
+  const [measuring, setMeasuring] = useState(false)
+  const rescue = asked || skip === f ? null : recover(look, f, result)
   const change = (o) => setF({ ...f, ...o })
   const ask = (s) => {
     if (!s.trim()) return
     let parsed = parse(s),
       next = { ...f, ...parsed }
     if (parsed.layer === 'off') next.nextLayer = 'off'
-    if (parsed.first) setAsked(false)
+    if (parsed.first) {
+      setAsked(false)
+      next.repeat = false
+    }
     setF(next)
     setText('')
     const r = plan(next),
@@ -609,6 +661,20 @@ export function Planner({ t, q, apply, chat = false, draft = {}, back }) {
             : ''}
         </p>
       )}
+      {f.repeat && (
+        <button className="link wide" onClick={() => change({ repeat: false })}>
+          {t('Switch to one change', 'Chuyển về đổi một món')}
+        </button>
+      )}
+      {f.exclude?.map((id) => (
+        <button
+          className="chip"
+          key={id}
+          onClick={() => change({ exclude: f.exclude.filter((x) => x !== id) })}
+        >
+          {t('Excluded', 'Đã loại')} · {t(byId[id].en, byId[id].vi)} <X />
+        </button>
+      ))}
       <div className="flex">
         <button
           className="link"
@@ -620,10 +686,67 @@ export function Planner({ t, q, apply, chat = false, draft = {}, back }) {
           {t('Pick a piece', 'Chọn một món')}
         </button>
       </div>
-      {!asked && (
-        <div className="foot" aria-live="polite">
+      {measuring && (
+        <fieldset className="inlineBody">
+          <legend>{t('Check fit for this plan · cm', 'Kiểm tra cỡ cho lịch này · cm')}</legend>
+          <div className="grid3">
+            {['chest', 'waist', 'hips'].map((k, i) => (
+              <label key={k}>
+                {t(...labels[k])}
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="30"
+                  max="240"
+                  step=".1"
+                  placeholder="cm"
+                  autoFocus={i === 0}
+                  value={f.body?.[k] || ''}
+                  onChange={(e) => change({ body: { ...f.body, [k]: e.target.value } })}
+                />
+              </label>
+            ))}
+          </div>
+          <p>
+            {t(
+              'Measurements are saved on this device when you apply a plan.',
+              'Số đo sẽ lưu trên thiết bị khi bạn áp dụng.',
+            )}
+          </p>
+        </fieldset>
+      )}
+      {rescue?.changes.length > 0 && (
+        <Repair
+          t={t}
+          look={look}
+          q={f}
+          ranked={result}
+          accept={apply}
+          recovery={rescue}
+          measure={() => setMeasuring(true)}
+          more={() => skipRepair(f)}
+        />
+      )}
+      {!asked && !rescue?.changes.length && (
+        <div
+          className={result.error && result.choices?.repeat ? 'alternate' : 'foot'}
+          aria-live="polite"
+        >
           {result.error ? (
-            <p className="warning">{reason(t, result)}</p>
+            <>
+              <div className="warning">
+                {result.error === 'budget' && f.second && !f.repeat
+                  ? t('For one change · ', 'Để đổi một món · ')
+                  : ''}
+                {reason(t, result)}
+              </div>
+              <Strategy t={t} list={result} q={f} apply={apply} compact />
+              {result.gap > 0 && (
+                <button className="link wide" onClick={() => change({ budget: result.min })}>
+                  {t('Set budget to', 'Đặt mức')} {money(result.min)}
+                </button>
+              )}
+            </>
           ) : (
             <>
               <div className="flex">

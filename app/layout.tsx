@@ -3,6 +3,7 @@ import '@fontsource-variable/newsreader'
 import '@fontsource-variable/newsreader/wght-italic.css'
 import '@fontsource-variable/dm-sans'
 import './globals.css'
+import './polish.css'
 
 export const metadata: Metadata = {
   title: 'Nếp · One change, two occasions',
