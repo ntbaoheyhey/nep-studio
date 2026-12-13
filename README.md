@@ -14,7 +14,7 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 Switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
 
-Set a budget of 1,700,000 ₫ to see a single-swap fix. At 900,000 ₫ try **Wear it twice**. In the list tap **What if I skip this?** to remove the item from both looks. A backup can be undone. Compare shows the cost of different change rules. Approve each new live layer individually and review the previous image before continuing.
+Set a budget of 1,700,000 ₫ to see a single-swap fix. At 900,000 ₫ try **Wear it twice**. In the list tap **What if I skip this?** to remove the item from both looks. A backup can be undone. Compare shows the cost of different change rules. Confirm the listed queue once. Keep the tab open. The studio applies each piece to the last finished image, then shows the final outfit. You can stop after the current piece, resume from a completed prefix and download each stage.
 
 ## Run with Node 24
 
@@ -36,7 +36,7 @@ Run the migration once on a fresh checkout. Use npm start after building to use 
 
 The Vinext Worker exposes /api/mode, /api/start, /api/poll, /api/erase and /api/brand. Set CLOTHSY_API_KEY only in server secrets, PUBLIC_LAYERS to your total public start allowance, JUDGE_CODE and RESERVED_LAYERS separately. Leave undefined to disable live calls. Tests use mock providers. The browser normalizes a consenting adult’s portrait to JPEG, drops camera metadata and requests one layer at a time. A server-validated catalogue id supplies the primary garment URL and English title. A finished image becomes the next person input, starting with bottoms. Try-on results illustrate appearance. The chart matcher handles size independently.
 
-D1 caps starts globally, per session and by pool. A stable digest of session, input bytes and SKU/title prevents duplicate starts. Retrying an uncertain call keeps the same idempotency key. The tab holds original result blobs and shares matching prefixes across changes. Save original downloads the unmodified result. No photo storage in the app database. Local deletion drops the tab’s copies and invalidates upstream job references. Uploaded files may remain at Clothsy for 35 days, with separate review copies for up to 90 days under [its API terms](https://clothsyai.fabricvton.com/tos). Use only your own adult photo with consent.
+D1 caps starts globally, per session and by pool. A stable digest of session, input bytes and SKU/title prevents duplicate starts. Retrying an uncertain call keeps the same idempotency key. The tab holds original result blobs and shares matching prefixes across changes. Download outfit saves the unmodified result with its AI label. No photo storage in the app database. Local deletion drops the tab’s copies and invalidates upstream job references. Uploaded files may remain at Clothsy for 35 days, with separate review copies for up to 90 days under [its API terms](https://clothsyai.fabricvton.com/tos). Use only your own adult photo with consent.
 
 The supplier form stores submissions for manual review in a separate D1 table. It does not publish to the live inventory automatically. Generated campaign images are clearly distinct from paid renders. The three labels, pricing, charts and shopping pages are demonstration data.
 
@@ -46,8 +46,15 @@ Software under [MIT](LICENSE). See [asset terms](docs/ASSETS.md).
 
 ## Limits and reproducibility
 
-The live account health check and garment upload passed. Person rendering is implemented and mock-tested. A consenting-adult live session on a physical phone remains outstanding. [Verification and browser QA](docs/QA.md) lists exact limitations. Merchant URLs, inventory and charts are synthetic. No orders are accepted.
+The live API returned both the top and the jacket from a recovered trousers result. The browser queue is also covered by simulated tests. A full cold start on a physical phone remains outstanding. [Verification and browser QA](docs/QA.md) lists exact limitations. Merchant URLs, inventory and charts are synthetic. No orders are accepted.
 
 Run node scripts/images.mjs with no argument to audit exported primary JPEGs. To rebuild from the three original 3 × 2 contact sheets pass the source directory containing tops.png, bottoms.png and outer.png as the first argument and an optional output directory as the second. Crops are specific to this collection. The portal handles individual merchant uploads.
 
 [English Devpost text](docs/DEVPOST.md) · [Timed script](docs/VIDEO.md) · [Design review](docs/review/result2.md) · [Interactive pilot model in Vietnamese](docs/pilot.html)
+
+
+## Multi-piece try-on
+
+Choose the desired look before opening Try on me. Office contains two pieces. Dinner adds the third. The active tab drives a sequential queue, bottom, top, outerwear and optional user-supplied accessories in selection order. Add one clean photo at a time from the experimental accessory section. The API does not guarantee accessory fidelity. All items count against server and session allowances. Each successful new layer costs one credit. Keep the tab open through completion. Stop after this piece prevents the next step from starting. On failures keep the tab open and use Continue outfit.
+
+The Worker downloads the completed bytes with manual redirect handling. It rejects non-200 or non-image replies. Transient network and HTTP 503 errors retry the same operation. The provider API key is never forwarded to the download URL. Generated images stay out of the public source and test artefacts.

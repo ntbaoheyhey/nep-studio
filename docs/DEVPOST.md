@@ -24,7 +24,7 @@ Check the numbers behind each size against the label’s body chart. Overlapping
 
 React and Vinext render a mobile-first experience on a Worker. The stylist interprets Vietnamese or English locally. A deterministic planner enumerates compatible pieces, checks pins and budgets and ranks exact one-change pairs. D1 stores bounded reservations and supplier submissions. Catalogue boards and AI campaign portraits are explicitly labelled.
 
-An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. Every new layer requires a confirmation. Inspect the original and previous step, stop on visible problems and export local timings without photos. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
+An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. One confirmation starts the entire ordered queue. Every layer uses the completed image from the preceding step. Inspect the original and previous step, stop on visible problems and export local timings without photos. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
 
 ## Judging criteria
 
@@ -39,7 +39,7 @@ Choosing the cheapest first outfit can lock the shopper into a costly second one
 
 ## Development and testing disclosure
 
-The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. The account and garment upload endpoints were exercised live. Automated person-image tests use mocks. The attached walkthrough stops before a real-person upload. Physical-device latency, garment fidelity and fit accuracy remain unverified.
+The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. A live integration check reused a completed bottom and produced the top and jacket successively. The public video stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
 
 ## Test it
 

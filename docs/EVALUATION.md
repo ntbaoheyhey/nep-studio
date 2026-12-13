@@ -34,4 +34,4 @@ Used the [upstream skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skil
 
 ## Next evidence thresholds
 
-A consenting adult must demonstrate both real flows, inspect results and retain the unmodified files only with permission. Measure queue, end-to-end and per-stage times separately from human review. Use a blinded evaluation by another consenting reviewer for publishable outputs, with the rubric in [PLAN](PLAN.md). Do not call this work a validated revenue engine. See [commercial checks](BUSINESS.md) and the [submission checklist](SUBMISSION.md).
+A subsequent production test successfully completed the top and jacket from an existing trousers result. A physical device trial of both flows is still needed. Keep original files only with permission. Measure queue, end-to-end and per-stage times separately from human review. Use a blinded evaluation by another consenting reviewer for publishable outputs, with the rubric in [PLAN](PLAN.md). Do not call this work a validated revenue engine. See [commercial checks](BUSINESS.md) and the [submission checklist](SUBMISSION.md).
