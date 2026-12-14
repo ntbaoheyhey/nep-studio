@@ -312,3 +312,360 @@ test('Mode reports session room independently of the public allowance and preser
   )
   assert.equal((await mode(sid)).sessionRemaining, 0)
 })
+function queueLab(capacity = 3) {
+  const DB = mockDB(),
+    env = { DB, CLOTHSY_API_KEY: 'fixture', PUBLIC_LAYERS: capacity },
+    origin = 'https://demo.example'
+  const image = fs.readFileSync('public/img/b1.jpg')
+  const trace = []
+  const send = async (url) => {
+    if (url.endsWith('/images')) return Response.json({ id: 'upload' })
+    if (url.endsWith('/tryons')) {
+      trace.push('create')
+      return Response.json({ id: 'accepted' })
+    }
+    if (url.endsWith('/accepted')) {
+      trace.push('check')
+      return Response.json({ status: 'success', resultUrl: origin + '/asset' })
+    }
+    return new Response(image, { headers: { 'Content-Type': 'image/jpeg' } })
+  }
+  const request = (id, api, chain, sku = 'b1') =>
+    handle(
+      new Request(origin + '/api/' + api, {
+        method: api === 'mode' ? 'GET' : 'POST',
+        body: api === 'start' ? image : null,
+        headers: {
+          'x-item': sku,
+          origin,
+          cookie: 'nep_sid=' + id.repeat(36),
+          'x-nep': '1',
+          'x-consent': 'adult-rights-review90',
+          ...(chain ? { 'x-chain': JSON.stringify(chain) } : {}),
+        },
+      }),
+      env,
+      send,
+    )
+  return { request, DB, trace }
+}
+test('Two concurrent three-layer outfits admit one entire run before any upload, with no legacy bypass', async () => {
+  const { request, trace } = queueLab()
+  const plan = { run: crypto.randomUUID(), count: 3, index: 0 }
+  const ids = ['a', 'b']
+  const attempts = await Promise.all(ids.map((id) => request(id, 'start', plan)))
+  assert.deepEqual(attempts.map((x) => x.status).sort(), [200, 402])
+  const winner = ids[attempts.findIndex((x) => x.ok)],
+    other = ids.find((id) => id !== winner)
+  assert.deepEqual(trace, ['create'])
+  assert.equal((await (await request(other, 'mode')).json()).available, 0)
+  assert.equal((await request(other, 'start')).status, 402)
+  assert.equal((await request(other, 'release', plan)).status, 200)
+  for (const [index, sku] of [
+    [1, 't1'],
+    [2, 'o1'],
+  ])
+    assert.equal((await request(winner, 'start', { ...plan, index }, sku)).status, 200)
+  assert.deepEqual(trace, ['create', 'create', 'create'])
+  assert.equal((await request(winner, 'start', { ...plan, index: 2 }, 'o1')).status, 200)
+  assert.equal((await request(winner, 'start', { ...plan, index: 2 }, 'o2')).status, 409)
+  assert.equal(trace.length, 3)
+})
+test('Refuse a too-large plan before spending, release unused places on pause, expire abandoned holds', async () => {
+  const { DB, request, trace } = queueLab()
+  const plan = { run: crypto.randomUUID(), count: 3, index: 0 }
+  assert.equal((await request('a', 'start', { ...plan, count: 4 })).status, 402)
+  assert.equal(trace.length, 0)
+  await request('a', 'start', plan)
+  await request('a', 'release', plan)
+  assert.equal((await (await request('a', 'mode')).json()).available, 2)
+  const next = { run: crypto.randomUUID(), index: 0, count: 2 }
+  assert.equal((await request('b', 'start', next)).status, 200)
+  await DB.prepare("UPDATE jobs SET started=? WHERE state='held'")
+    .bind(Date.now() - 31 * 60000)
+    .run()
+  assert.equal((await (await request('a', 'mode')).json()).available, 1)
+  assert.equal((await request('c', 'start')).status, 200)
+})
+test('Lost final start acknowledgment is recoverable by session and immutable queue position with no quota left', async () => {
+  const { request, trace } = queueLab(2)
+  const plan = { run: crypto.randomUUID(), count: 2, index: 0 }
+  await request('a', 'start', plan)
+  const next = { ...plan, index: 1 }
+  await request('a', 'start', next, 't1')
+  assert.equal((await (await request('a', 'mode')).json()).available, 0)
+  assert.equal((await request('b', 'poll', next)).status, 404)
+  const result = await request('a', 'poll', next)
+  assert.equal(result.headers.get('content-type'), 'image/jpeg')
+  assert.deepEqual(trace, ['create', 'create', 'check'])
+  await request('a', 'erase')
+  assert.equal((await request('a', 'poll', next)).status, 404)
+})
+test('Bilingual no-blazer intent wins over positive mentions and carries through both occasions', () => {
+  for (const input of [
+    'Office then dinner, no blazer',
+    'Work then dinner without a blazer',
+    'Office then dinner, avoid blazers',
+    'Đi làm rồi ăn tối, không mặc blazer',
+    'Đi làm rồi ăn tối không áo khoác',
+    'Công sở đến hẹn tối, không muốn mặc áo blazer',
+  ]) {
+    const query = parse(input)
+    assert.equal(query.layer, 'off', input)
+    const results = plan(query).options
+    assert.ok(results.length > 0, input)
+    assert.ok(results.every((x) => x.a.length === 2 && x.b.length === 2))
+  }
+  assert.equal(parse('Office with a blazer').layer, 'on')
+})
+test('A blazer requested only for dinner is never put on in the office', () => {
+  for (const message of [
+    'Office then dinner, blazer only for dinner',
+    'Work then dinner with a blazer',
+    'Đi làm rồi ăn tối, chỉ mặc blazer khi ăn tối',
+    'Công sở rồi hẹn tối, áo khoác chỉ cho hẹn tối',
+  ]) {
+    const q = parse(message)
+    assert.equal(q.layer, 'off', message)
+    assert.equal(q.nextLayer, 'on', message)
+    const opts = plan(q).options
+    assert.ok(opts.length, message)
+    for (const o of opts) {
+      assert.equal(o.a.length, 2)
+      assert.equal(o.b.length, 3)
+      if (q.blazerOnly) assert.match(byId[o.b[2]].en, /blazer/i)
+    }
+  }
+})
+test('Confirmed provider failure returns public and session capacity, uncertain start stays reserved', async () => {
+  const origin = 'https://demo.example',
+    sid = '7'.repeat(36)
+  for (const fail of ['poll', 'invalid', 'unknown']) {
+    const env = { DB: mockDB(), CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 1 }
+    const api = (op, job) =>
+      handle(
+        new Request(origin + '/api/' + op, {
+          method: op === 'mode' ? 'GET' : 'POST',
+          headers: {
+            origin,
+            cookie: 'nep_sid=' + sid,
+            'x-nep': '1',
+            'x-consent': 'adult-rights-review90',
+            'x-item': 'b1',
+            'x-job': job || '',
+          },
+          body: op === 'start' ? fs.readFileSync('public/img/b1.jpg') : null,
+        }),
+        env,
+        async (url) => {
+          if (url.endsWith('/images')) return Response.json({ id: 'garment' })
+          if (fail === 'unknown') throw Error('network')
+          if (fail === 'invalid') return Response.json({ code: 'IMAGE_REJECTED' }, { status: 422 })
+          return Response.json(url.endsWith('/tryons') ? { id: 'job' } : { status: 'failed' })
+        },
+      )
+    const created = await api('start')
+    const { key } = await created.json()
+    if (key) assert.equal((await api('poll', key)).status, 422)
+    const mode = await (await api('mode')).json()
+    assert.equal(mode.available, fail === 'unknown' ? 0 : 1)
+    assert.equal(mode.sessionRemaining, fail === 'unknown' ? 5 : 6)
+  }
+})
+test('Unknown create, then upload 422: the only public slot remains reserved through retries and erase', async () => {
+  const origin = 'https://demo.example',
+    sid = '8'.repeat(36)
+  const env = { DB: mockDB(), CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 1 }
+  let creates = 0,
+    uploads = 0
+  const api = (op, sku = 'b1') =>
+    handle(
+      new Request(origin + '/api/' + op, {
+        method: op === 'mode' ? 'GET' : 'POST',
+        headers: {
+          origin,
+          cookie: 'nep_sid=' + sid,
+          'x-nep': '1',
+          'x-consent': 'adult-rights-review90',
+          'x-item': sku,
+        },
+        body: op === 'start' ? fs.readFileSync('public/img/b1.jpg') : null,
+      }),
+      env,
+      async (url) => {
+        if (url.endsWith('/images')) {
+          uploads++
+          return uploads === 1
+            ? Response.json({ id: 'first' })
+            : Response.json({ code: 'IMAGE_REJECTED' }, { status: 422 })
+        }
+        creates++
+        throw Error('uncertain create')
+      },
+    )
+  assert.equal((await api('start')).status, 503)
+  // Simulate an older row that predates replay support. A new upload would reject.
+  await env.DB.prepare("UPDATE jobs SET upstream=NULL WHERE state='uncertain'").bind().run()
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await (await api('start')).json()).code, 'BILLING_UNKNOWN')
+    assert.equal((await (await api('mode')).json()).available, 0)
+    assert.equal((await api('start', 't1')).status, 402)
+  }
+  assert.equal(creates, 1)
+  await api('erase')
+  assert.equal((await (await api('mode')).json()).available, 0)
+})
+test('Exact negative product names in either language stay out of both finished looks', () => {
+  for (const query of [
+    'Dinner, no poplin shirt',
+    'Office then dinner, avoid the poplin shirt',
+    'Hẹn tối, không mặc sơ mi poplin',
+    'Đi làm rồi ăn tối, bỏ qua sơ mi poplin',
+  ]) {
+    const q = parse(query)
+    assert.deepEqual(q.exclude, ['t2'], query)
+    const results = plan(q).options
+    assert.ok(results.length)
+    assert.ok(results.every((x) => ![...x.a, ...x.b].includes('t2')))
+  }
+  for (const query of [
+    'No blazer for office, then dinner with a blazer',
+    'Đi làm không mặc blazer rồi ăn tối mặc blazer',
+  ]) {
+    const q = parse(query)
+    assert.equal(q.layer, 'off')
+    assert.equal(q.nextLayer, 'on')
+  }
+  const followUp = parse('Blazer only for dinner', { first: 'work', second: 'dinner' })
+  assert.equal(followUp.first, 'work')
+  assert.equal(followUp.nextLayer, 'on')
+})
+test('An abandoned upload 503 expires before any create and a dispatched uncertain job never expires as unused', async () => {
+  const DB = mockDB(),
+    env = { DB, CLOTHSY_API_KEY: 'fixture', PUBLIC_LAYERS: 1 }
+  const origin = 'https://demo.example'
+  let preflight = true
+  const send = async (url) => {
+    if (url.endsWith('/images'))
+      return preflight
+        ? Response.json({ code: 'UNAVAILABLE' }, { status: 503 })
+        : Response.json({ id: 'file' })
+    throw Error('unknown creation status')
+  }
+  const call = (path, run) =>
+    handle(
+      new Request(origin + '/api/' + path, {
+        method: path === 'mode' ? 'GET' : 'POST',
+        body: path === 'start' ? fs.readFileSync('public/img/b1.jpg') : null,
+        headers: {
+          origin,
+          cookie: 'nep_sid=' + 'c'.repeat(36),
+          'x-nep': '1',
+          'x-item': 'b1',
+          'x-consent': 'adult-rights-review90',
+          ...(run ? { 'x-chain': JSON.stringify({ run, count: 1, index: 0 }) } : {}),
+        },
+      }),
+      env,
+      send,
+    )
+  const count = async () => (await (await call('mode')).json()).available
+  const age = () =>
+    DB.prepare('UPDATE jobs SET started=?,last_poll=0')
+      .bind(Date.now() - 181000)
+      .run()
+  const first = crypto.randomUUID()
+  assert.equal((await call('start', first)).status, 202)
+  assert.equal(await count(), 0)
+  await age()
+  assert.equal(await count(), 1)
+  const next = crypto.randomUUID()
+  assert.equal((await call('start', next)).status, 202)
+  await call('release', next)
+  assert.equal(await count(), 1)
+  preflight = false
+  const sent = crypto.randomUUID()
+  assert.equal((await call('start', sent)).status, 503)
+  await call('release', sent)
+  await age()
+  assert.equal(await count(), 0)
+  assert.equal((await call('start', crypto.randomUUID())).status, 402)
+})
+test('Shorthand currency and negated skirt phrases survive bilingual planning', () => {
+  for (const [phrase, amount] of [
+    ['1tr5', 1500000],
+    ['1tr250', 1250000],
+    ['1 triệu 5', 1500000],
+    ['1.500.000đ', 1500000],
+  ])
+    assert.equal(parse('Ăn tối dưới ' + phrase).budget, amount)
+  for (const phrase of [
+    "Dinner, I don't wear skirts",
+    'Office, I don’t like skirts',
+    'Đi làm rồi ăn tối, không mặc chân váy',
+  ]) {
+    const query = parse(phrase)
+    assert.equal(query.onlyPants, true)
+    const results = plan(query).options
+    assert.ok(results.length)
+    assert.ok(
+      results.every((row) => ![...row.a, ...row.b].some((id) => byId[id].en.includes('skirt'))),
+    )
+  }
+})
+test('Idempotent replay uses byte-identical create body and one upload after the upstream acknowledgement disappears', async () => {
+  const origin = 'https://demo.example',
+    env = { DB: mockDB(), CLOTHSY_API_KEY: 'stub', PUBLIC_LAYERS: 1 }
+  const headers = {
+    origin,
+    cookie: 'nep_sid=' + 'e'.repeat(36),
+    'x-nep': '1',
+    'x-consent': 'adult-rights-review90',
+    'x-item': 'b1',
+    'x-chain': JSON.stringify({ run: crypto.randomUUID(), count: 1, index: 0 }),
+  }
+  let uploads = 0
+  const attempts = [],
+    charged = new Set()
+  const call = () =>
+    handle(
+      new Request(origin + '/api/start', {
+        method: 'POST',
+        headers,
+        body: fs.readFileSync('public/img/b1.jpg'),
+      }),
+      env,
+      async (url, init) => {
+        if (url.endsWith('/images')) return Response.json({ id: 'upload-' + ++uploads })
+        const key = init.headers['Idempotency-Key']
+        attempts.push([key, init.body])
+        charged.add(key)
+        if (attempts.length === 1) throw Error('responded but response lost')
+        return Response.json({ id: 'existing-job' })
+      },
+    )
+  assert.equal((await call()).status, 503)
+  assert.equal((await call()).status, 200)
+  assert.equal(uploads, 1)
+  assert.equal(attempts.length, 2)
+  assert.deepEqual(attempts[0], attempts[1])
+  assert.equal(charged.size, 1)
+  const job = await env.DB.prepare("SELECT upstream FROM jobs WHERE state='pending'")
+    .bind()
+    .first('upstream')
+  assert.equal(job, 'existing-job')
+})
+test('English do-not-include and Vietnamese named exclusions are applied before product pins', () => {
+  for (const msg of [
+    'Dinner, do not include the poplin shirt',
+    'Office then dinner, never wear the poplin shirt',
+    'Đi làm rồi ăn tối, không chọn sơ mi poplin',
+  ]) {
+    const f = parse(msg)
+    assert.deepEqual(f.exclude, ['t2'])
+    assert.ok(!f.pins?.includes('t2'))
+    const choices = plan(f).options
+    assert.ok(choices.length > 0)
+    assert.ok(choices.every((x) => ![...x.a, ...x.b].includes('t2')))
+  }
+})

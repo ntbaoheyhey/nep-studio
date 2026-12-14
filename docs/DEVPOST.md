@@ -10,7 +10,7 @@ A shopper standing in front of a mirror can try one top, keep the trousers and t
 
 ## What it does
 
-Start in the shop and select a product. Photograph one or two things you already wear. Compare each with the store selection or combine both when the categories fit. You can preview the pairings locally before deciding to share a portrait. Only the store item counts toward the bag. The stylist and Studio remain available separately.
+Start in the shop and select a product. Photograph one or two things you already wear or try a free sample wardrobe. Pair a tank with jeans and a cardigan to plan a second occasion around one purchase. Uploaded items are styled locally in Pair. Only catalogue items enter Studio’s full occasion solver. Compare each with the store selection or combine both when the categories fit. You can preview the pairings locally before deciding to share a portrait. Only the store item counts toward the bag. The stylist and Studio remain available separately.
 
 Start with a piece you own or an empty calendar. Tell the bilingual stylist about the day, weather, constraints and budget. Nếp builds from 18 items across three fictional labels and five occasions. The one-change rule keeps the same bottom. Change the top or add or remove a layer. Owned pieces cost zero in the shopping list and shared pieces count once. If a budget is too tight the planner gives the minimum gap.
 
@@ -26,13 +26,13 @@ Check the numbers behind each size against the label’s body chart. Overlapping
 
 React and Vinext render a mobile-first experience on a Worker. The stylist interprets Vietnamese or English locally. A deterministic planner enumerates compatible pieces, checks pins and budgets and ranks exact one-change pairs. D1 stores bounded reservations and supplier submissions. Catalogue boards and AI campaign portraits are explicitly labelled.
 
-An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. One confirmation starts the entire ordered queue. Every layer uses the completed image from the preceding step. Inspect the original and previous step, stop on visible problems and export local timings without photos. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
+An adult shopper can opt into live Clothsy AI rendering. The server uploads a metadata-stripped photo, submits one garment with a descriptive English title and polls for completion. Nếp reserves capacity for the remaining steps together. One confirmation starts the ordered queue. Optional checkpoints let you inspect a result before another submission. Every layer uses the completed image from the preceding step. Inspect the original and previous step, stop on visible problems and export local timings without photos. We reuse matching intermediate images in the browser. Bottom and top followed by one added jacket need three distinct stages, versus five in two independent chains. That is a count of planned requests, not measured latency or a fit prediction.
 
 ## Judging criteria
 
 - **Technological implementation.** Independent enumeration verifies all 360 single-item deletions across 20 ordered occasion pairs. Stable job keys, queue timing, shared intermediate results and separate event allowances manage a scarce API.
 - **Design.** A single toggle changes the occasion, the shopping list counts unique purchases, and shoppers can inspect fit evidence before sharing a photograph.
-- **Potential impact.** Joint planning satisfied the exact change and budget rules in 1,272 of 1,600 constructed cases. Picking each cheapest outfit separately met both in 398. These are algorithm tests with different objectives, not observed shopper outcomes. The pilot has explicit cost and stop conditions.
+- **Potential impact.** Joint planning satisfied the exact change and budget rules in 1,272 of 1,600 constructed cases. A greedy baseline that first locks its cheapest outfit and then enforces the exact same change rule found 811. In 461 additional constructed cases the joint solution unlocked a feasible purchase. Among the 811 common cases, joint buying was cheaper in 39 and tied in 772. These are catalogue scenarios, with no observed shopper outcomes. The pilot has explicit cost and stop conditions.
 - **Quality of the idea.** A packing constraint doubles as a rendering optimization. Keeping a bottom in both looks means the second request chain can reuse it. We show the cost of limiting a change instead of assuming the convenient option is cheaper.
 
 ## Challenges and lessons
@@ -41,7 +41,7 @@ Choosing the cheapest first outfit can lock the shopper into a costly second one
 
 ## Development and testing disclosure
 
-The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. A live integration check reused a completed bottom and produced the top and jacket successively. The public video stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
+The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. One observed live check reused a completed bottom, then returned the top in 24.078 seconds and the jacket in 23.116 seconds. The private images are excluded. This observation cannot establish cold latency or accuracy. The public video stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
 
 ## Test it
 

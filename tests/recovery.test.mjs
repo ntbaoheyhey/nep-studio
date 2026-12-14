@@ -112,3 +112,9 @@ test('pilot rejects enrollment loss, duplicates, missing assignment and open ret
     assert.throws(() => audit(rows, 12, 'demo', 0.12))
   }
 })
+test('Two names for the same occasion never count as a retained transition', () => {
+  const rows = trial()
+  rows[0].plan.second = rows[0].plan.first
+  const d = audit(rows, rows.length, 'demo', 0.12)
+  assert.equal(d[rows[0].arm].validRetainedRate, 0)
+})

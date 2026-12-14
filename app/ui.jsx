@@ -282,7 +282,7 @@ export function Profile({
       </p>
       {all.map((id) => {
         let p = byId[id],
-          a = advise(p, form)
+          a = advise(p, form, q.owned?.includes(id))
         return (
           <section className="fit" key={id}>
             <div className="flex">
@@ -310,17 +310,23 @@ export function Profile({
               </>
             ) : (
               <p className="warning">
-                {a.state === 'missing'
-                  ? t('Add ', 'Cần thêm ') + a.missing.map((k) => t(...labels[k])).join(', ')
-                  : t(
-                      'No single size covers these measurements. Try a different cut.',
-                      'Không cỡ nào khớp mọi số đo. Hãy thử phom khác.',
-                    )}
+                {a.unavailable
+                  ? t('Your matching size is sold out.', 'Cỡ phù hợp đã hết hàng.')
+                  : a.state === 'missing'
+                    ? t('Add ', 'Cần thêm ') + a.missing.map((k) => t(...labels[k])).join(', ')
+                    : t(
+                        'No single size covers these measurements. Try a different cut.',
+                        'Không cỡ nào khớp mọi số đo. Hãy thử phom khác.',
+                      )}
               </p>
             )}
             <div className="chips">
               {p.chart.map((r) => (
                 <button
+                  disabled={r.units === 0 && !q.owned?.includes(id)}
+                  title={
+                    r.units === 0 && !q.owned?.includes(id) ? t('Sold out', 'Hết hàng') : undefined
+                  }
                   aria-pressed={(selected[id] || a.row?.label) === r.label}
                   className="chip size"
                   key={r.label}
@@ -396,8 +402,8 @@ export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }
         <>
           <p>
             {t(
-              'Pin pieces to keep in your first look. We’ll find the rest.',
-              'Ghim món muốn giữ ở bộ đầu. Nếp sẽ phối phần còn lại.',
+              'Pin pieces to keep in your first look. We’ll find the rest. Use Pair in Shop for photos of your own clothes.',
+              'Ghim món cho bộ đầu. Nếp sẽ phối phần còn lại. Để dùng ảnh đồ riêng, chọn Phối trong Cửa hàng.',
             )}
           </p>
           <Occasions t={t} value={first} set={setFirst} />
@@ -564,9 +570,28 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
   const change = (o) => setF({ ...f, ...o })
   const ask = (s) => {
     if (!s.trim()) return
-    let parsed = parse(s),
+    let parsed = parse(s, asked ? {} : f),
       next = { ...f, ...parsed }
-    if (parsed.layer === 'off') next.nextLayer = 'off'
+    if (parsed.exclude || parsed.pins) {
+      next.exclude = [...new Set([...(f.exclude || []), ...(parsed.exclude || [])])].filter(
+        (id) => !parsed.pins?.includes(id),
+      )
+      for (const key of ['pins', 'nextPins'])
+        next[key] = (next[key] || []).filter((id) => !next.exclude.includes(id))
+    }
+    if (parsed.nextLayer) {
+      if (parsed.layer === 'off')
+        next.pins = (next.pins || []).filter((id) => byId[id]?.category !== 'outer')
+      if (parsed.nextLayer === 'off')
+        next.nextPins = (next.nextPins || []).filter((id) => byId[id]?.category !== 'outer')
+    } else if (parsed.layer === 'off') {
+      next.nextLayer = 'off'
+      next.blazerOnly = false
+      for (const key of ['pins', 'nextPins'])
+        next[key] = (next[key] || []).filter((id) => byId[id]?.category !== 'outer')
+    }
+    if (!parsed.nextLayer && parsed.layer === 'on' && next.nextLayer === 'off')
+      next.nextLayer = 'auto'
     if (parsed.first) {
       setAsked(false)
       next.repeat = false
@@ -593,7 +618,17 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
               ? t('One change for ', 'Đổi một món cho ') + t(...occasions[next.second]) + '. '
               : '') +
             money(recommend.spend)
-    setMessages([...messages.slice(-2), { s, answer }])
+    const summary = [
+      next.budget != null && next.budget !== ''
+        ? t('Budget ', 'Ngân sách ') + money(next.budget)
+        : '',
+      next.onlyPants ? t('No skirts', 'Không váy') : '',
+      next.layer === 'off' && next.nextLayer !== 'on' ? t('No jacket', 'Không áo khoác') : '',
+      ...(next.exclude || []).map((id) => t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi)),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    setMessages([...messages.slice(-2), { s, answer, summary }])
   }
   return (
     <>
@@ -605,9 +640,12 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
               'Lịch của bạn thế nào? Mình có thể phối cho hai dịp, theo thời tiết hoặc ngân sách.',
             )}
           </div>
-          {messages.map(({ s, answer }, i) => (
+          {messages.map(({ s, answer, summary }, i) => (
             <div key={i}>
-              <p className="mine">{s}</p>
+              <p className="mine">
+                {s}
+                {summary && <span className="heard">{summary}</span>}
+              </p>
               <p className="bubble" role="status" ref={i === messages.length - 1 ? latest : null}>
                 {answer}
               </p>
@@ -643,6 +681,12 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
           </div>
         </>
       )}
+      <p className="ruleHint">
+        {t(
+          'Studio plans with catalogue pieces. For two occasions, keep the bottom and change the top or add or remove a jacket. Your photos stay in Pair.',
+          'Studio chỉ dùng đồ trong danh mục. Cho hai dịp, giữ quần hoặc váy, rồi đổi áo hoặc thêm hay bỏ áo khoác. Ảnh riêng nằm ở mục Phối với đồ của mình.',
+        )}
+      </p>
       <h3>{t('First occasion', 'Dịp đầu tiên')}</h3>
       <Occasions
         t={t}
@@ -700,17 +744,29 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         </button>
         <button
           className="chip"
-          aria-pressed={f.layer === 'off'}
+          aria-pressed={f.layer === 'off' && f.nextLayer !== 'on'}
           onClick={() =>
             change({
-              layer: f.layer === 'off' ? 'auto' : 'off',
-              nextLayer: f.layer === 'off' ? 'auto' : 'off',
+              layer: f.layer === 'off' && f.nextLayer !== 'on' ? 'auto' : 'off',
+              nextLayer: f.layer === 'off' && f.nextLayer !== 'on' ? 'auto' : 'off',
+              blazerOnly: false,
             })
           }
         >
           {t('No jacket', 'Không áo khoác')}
         </button>
       </div>
+      {f.second &&
+        ((f.layer === 'on' && f.nextLayer === 'off') ||
+          (f.layer === 'off' && f.nextLayer === 'on')) && (
+          <button
+            className="chip"
+            onClick={() => change({ layer: 'auto', nextLayer: 'auto', blazerOnly: false })}
+          >
+            {f.blazerOnly ? 'Blazer' : t('Outerwear', 'Áo khoác')} ·{' '}
+            {t(...occasions[f.layer === 'on' ? f.first : f.second])} <X />
+          </button>
+        )}
       {!!f.pins?.length && (
         <div className="chips">
           {f.pins.map((id) => (

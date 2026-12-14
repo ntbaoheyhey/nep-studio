@@ -1,5 +1,6 @@
 'use client'
-import Storefront from './storefront'
+import Storefront, { useShopBag } from './storefront'
+import { snapshotPlan, savedKey } from '../lib/saved-plan.mjs'
 import { Without, Strategy } from './options'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
@@ -12,12 +13,14 @@ import {
   Check,
   Camera,
   GalleryHorizontalEnd,
+  Bookmark,
+  ListChecks,
   RefreshCcw,
   Trash2,
   ExternalLink,
 } from 'lucide-react'
 import { byId, labels, occasions, featured, fabric } from '../lib/catalog.mjs'
-import { plan, advise, cost, total, unique, layers } from '../lib/engine.mjs'
+import { plan, advise, outsideChart, cost, total, unique, layers } from '../lib/engine.mjs'
 import {
   Sheet,
   Look,
@@ -30,7 +33,7 @@ import {
   ocIcon,
   money,
 } from './ui'
-import { Brand, Try } from './forms'
+import { Brand, Try, EraseNotice } from './forms'
 import { post } from '../lib/try.mjs'
 function read(k, d) {
   try {
@@ -89,6 +92,8 @@ function why(p, ids, oc, t) {
   )
 }
 export default function Home() {
+  const shopBag = useShopBag()
+  const [deletion, setDeletion] = useState('')
   const [route, setRoute] = useState('shop')
   const inStudio = route === 'studio'
   useEffect(() => {
@@ -134,12 +139,13 @@ export default function Home() {
     [body, B] = useState({}),
     [owned, O] = useState([]),
     [saved, save] = useState([]),
+    [plans, setPlans] = useState([]),
     [prev, P] = useState(null),
     [which, W] = useState('')
   const [addons, setAddons] = useState([])
   const [photo, setPhoto] = useState(null),
     [code, J] = useState(''),
-    [mode, setMode] = useState({ live: false, available: 0 }),
+    [mode, setMode] = useState({ live: false, available: 0, loading: true }),
     [busy, setBusy] = useState(false)
   const [, tick] = useState(0),
     refresh = () => tick((x) => x + 1),
@@ -185,11 +191,17 @@ export default function Home() {
         .slice(0, 18)
         .map(({ a, first }) => ({ a, first, b: [], second: '' })),
     )
+    setPlans(
+      read('plans', [])
+        .map((x) => snapshotPlan(x, x?.filters, x?.side))
+        .filter(Boolean)
+        .slice(0, 12),
+    )
     O(read('owned', []).filter((id) => typeof id === 'string' && !!byId[id]?.id))
     sel(
       Object.fromEntries(
         Object.entries(read('selected', {})).filter(([id, size]) =>
-          byId[id]?.chart?.some((row) => row.label === size),
+          byId[id]?.chart?.some((row) => row.label === size && row.units !== 0),
         ),
       ),
     )
@@ -210,7 +222,7 @@ export default function Home() {
     O(s)
     store('owned', s)
   }
-  const size = (id) => selected[id] || advise(byId[id], body).row?.label || ''
+  const size = (id) => selected[id] || advise(byId[id], body, owned.includes(id)).row?.label || ''
   const setSize = (id, value) => {
     let s = { ...selected, [id]: value }
     sel(s)
@@ -269,6 +281,12 @@ export default function Home() {
       if (row) return row.src
     }
   }
+  const snapshot = both ? snapshotPlan(look, q, side) : null
+  function savePlans(next) {
+    const list = next.slice(0, 12)
+    setPlans(list)
+    store('plans', list)
+  }
   const fav = saved.some((x) => keyFor(x.a) === keyFor(ids))
   const like = () => {
     let next = fav
@@ -286,8 +304,23 @@ export default function Home() {
     setPhoto(null)
     pending.current.clear()
     J('')
-    post('erase').catch(() => {})
+    unlink()
   }
+  async function unlink() {
+    setDeletion('pending')
+    try {
+      const response = await post('erase', null, {}, AbortSignal.timeout(12000))
+      if (!response.ok || !(await response.json()).erased) throw Error('unlink')
+      setDeletion('done')
+    } catch {
+      setDeletion('error')
+    }
+  }
+  useEffect(() => {
+    if (deletion !== 'done') return
+    const timeout = setTimeout(() => setDeletion(''), 7000)
+    return () => clearTimeout(timeout)
+  }, [deletion])
   const [first, second] = [look.first, look.second].map((k) => (k ? t(...occasions[k]) : ''))
   const changed = look.b.filter((k) => !look.a.includes(k)),
     removed = look.a.filter((k) => !look.b.includes(k))
@@ -322,7 +355,7 @@ export default function Home() {
   const extra = moneyTotal - cost(look.a, owned)
   const headings = {
     plan: t('Plan your day', 'Lịch của bạn'),
-    catalog: swap ? t('Swap a piece', 'Đổi món') : t('The collection', 'Bộ sưu tập'),
+    catalog: swap ? t('Swap a piece', 'Đổi món') : t('Pin pieces for Studio', 'Ghim món để phối đồ'),
     chat: t('Ask Nếp', 'Hỏi Nếp'),
     profile: t('My fit', 'Số đo của tôi'),
     bag: t('Shopping list', 'Danh sách mua'),
@@ -344,8 +377,29 @@ export default function Home() {
     sw(c)
     M('catalog')
   }
-  const conflict = all.find((id) => advise(byId[id], body).state === 'conflict')
+  const conflict = all.find((id) => advise(byId[id], body, owned.includes(id)).state === 'conflict')
   const budgetIssue = q.budget != null && q.budget !== '' && moneyTotal > q.budget
+  const missingSize = purchase.find(
+    (id) => !byId[id].chart.some((row) => row.label === size(id) && row.units > 0),
+  )
+  const mismatches = purchase.filter((id) => outsideChart(byId[id], body, size(id)).length > 0)
+  const needsApproval = mismatches.length > 0 || budgetIssue
+  const [override, confirmOverride] = useState('')
+  const guardKey = JSON.stringify([moneyTotal, q.budget, body, purchase.map((id) => [id, size(id)])])
+  useEffect(() => confirmOverride(''), [modal, guardKey])
+  const newLines = purchase.filter(
+    (id) => !shopBag.cart.some((row) => row.sku === id && row.size === size(id)),
+  )
+  function transfer() {
+    if (missingSize) return M('profile')
+    if (needsApproval && override !== guardKey) return
+    shopBag.updateBag([
+      ...shopBag.cart,
+      ...newLines.map((id) => ({ sku: id, size: size(id), qty: 1 })),
+    ])
+    close()
+    shopBag.show('cart')
+  }
   const panel = modal === 'chat' || (modal === 'catalog' && !swap) ? modal : ''
   const compare = (a, k, on, label) =>
     a?.length ? (
@@ -362,6 +416,7 @@ export default function Home() {
   return (
     <>
       <Storefront
+        shopBag={shopBag}
         inStudio={inStudio}
         overlayOpen={!!modal}
         panel={panel}
@@ -372,7 +427,7 @@ export default function Home() {
           fit: () => M('profile'),
           saved: () => M('saved'),
           bag: () => M('bag'),
-          savedCount: saved.length,
+          savedCount: saved.length + plans.length,
           purchaseCount: purchase.length,
         }}
         route={route}
@@ -403,6 +458,8 @@ export default function Home() {
           mode,
           load,
           pending: pending.current,
+          deletion,
+          retryErase: unlink,
           code,
           setCode: J,
         }}
@@ -492,6 +549,16 @@ export default function Home() {
                     <b>{money(moneyTotal)}</b>
                   </span>
                 </button>
+                <div className="planTools">
+                  <button aria-label={headings.bag} onClick={() => M('bag')}>
+                    <ListChecks />
+                    {headings.bag} · {purchase.length}
+                  </button>
+                  <button aria-label={headings.saved} onClick={() => M('saved')}>
+                    <Bookmark />
+                    {headings.saved} · {saved.length + plans.length}
+                  </button>
+                </div>
                 <div className="rowhead">
                   <small>
                     {t(...occasions[oc])} · {money(cost(ids, owned))}
@@ -593,12 +660,21 @@ export default function Home() {
               </div>
             </div>
             <footer>
+              <EraseNotice t={t} state={deletion} retry={unlink} />
               <span>
                 Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập thử nghiệm · Hãng hư cấu')}
               </span>
               <button className="link" onClick={() => M('brand')}>
                 {t('For labels', 'Cho thương hiệu')}
               </button>
+              {photo && (
+                <span>
+                  {t(
+                    'Clearing unlinks results across all Nếp tabs in this browser.',
+                    'Xóa sẽ gỡ liên kết kết quả ở mọi thẻ Nếp trên trình duyệt này.',
+                  )}
+                </span>
+              )}
               {photo && (
                 <button className="link" onClick={erase}>
                   <Trash2 />
@@ -684,13 +760,74 @@ export default function Home() {
                 setPhoto(f)
               }}
               pending={pending.current}
+              deletion={deletion}
+              retryErase={unlink}
               setCode={J}
               open={M}
             />
           )}
           {modal === 'saved' && (
             <>
-              {!saved.length && (
+              {snapshot && (
+                <button
+                  className="primary wide saveBoth"
+                  onClick={() =>
+                    savePlans([snapshot, ...plans.filter((o) => savedKey(o) !== savedKey(snapshot))])
+                  }
+                >
+                  <Bookmark />
+                  {plans.some((o) => savedKey(o) === savedKey(snapshot))
+                    ? t('Update saved plan', 'Cập nhật lịch đã lưu')
+                    : t('Save both occasions', 'Lưu cả hai dịp')}
+                </button>
+              )}
+              {!!plans.length && (
+                <>
+                  <h3>{t('Saved plans', 'Lịch đã lưu')}</h3>
+                  <p>
+                    {t(
+                      'Includes both looks and planning constraints. Uses your current measurements and owned pieces.',
+                      'Lưu hai bộ và điều kiện phối. Dùng số đo và đồ đã có hiện tại.',
+                    )}
+                  </p>
+                  {plans.map((o) => (
+                    <article className="savedPlan" key={savedKey(o)}>
+                      <b>
+                        {t(...occasions[o.first])} · {t(...occasions[o.second])}
+                      </b>
+                      <div className="planThumbs">
+                        {unique(o.a, o.b).map((id) => (
+                          <ProductImg key={id} p={byId[id]} t={t} />
+                        ))}
+                      </div>
+                      <p>
+                        {t('Current total', 'Tổng hiện tại')} {money(total(o, owned))}
+                        {o.filters.budget != null &&
+                          ' · ' + t('Budget ', 'Ngân sách ') + money(o.filters.budget)}
+                      </p>
+                      <div className="flex">
+                        <button
+                          className="secondary grow restorePlan"
+                          onClick={() => {
+                            apply(o.filters, o)
+                            S(o.side)
+                          }}
+                        >
+                          {t('Restore plan', 'Mở lại lịch')}
+                        </button>
+                        <button
+                          className="ico"
+                          aria-label={t('Remove saved plan', 'Xóa lịch đã lưu')}
+                          onClick={() => savePlans(plans.filter((x) => x !== o))}
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </>
+              )}
+              {!saved.length && !plans.length && (
                 <p>
                   {t(
                     'Tap the heart on a look to keep the pieces here. Photos are never saved to this list.',
@@ -826,9 +963,51 @@ export default function Home() {
                   'Mỗi món chỉ tính một lần. Đánh dấu đồ đã có để trừ chi phí. Liên kết mở cửa hàng mẫu.',
                 )}
               </p>
+              {modal === 'bag' && purchase.length > 0 && (
+                <>
+                  {needsApproval && (
+                    <div className="purchaseGuard">
+                      {budgetIssue && (
+                        <p>
+                          {t('Over budget by ', 'Vượt ngân sách ')}
+                          <b>{money(moneyTotal - q.budget)}</b> · {money(moneyTotal)} /{' '}
+                          {money(q.budget)}
+                        </p>
+                      )}
+                      {mismatches.map((id) => (
+                        <p key={id}>
+                          {name(id)} · {size(id)} {t('outside your measurements', 'không khớp số đo')}
+                        </p>
+                      ))}
+                      <label className="consent">
+                        <input
+                          type="checkbox"
+                          checked={override === guardKey}
+                          onChange={(e) => confirmOverride(e.target.checked ? guardKey : '')}
+                        />
+                        {t(
+                          'I reviewed these exceptions and want to proceed.',
+                          'Tôi đã xem các điểm chưa khớp và vẫn muốn tiếp tục.',
+                        )}
+                      </label>
+                    </div>
+                  )}
+                  <button
+                    disabled={!missingSize && needsApproval && override !== guardKey}
+                    className="primary wide transferBag"
+                    onClick={transfer}
+                  >
+                    {missingSize
+                      ? t('Check sizes before adding', 'Kiểm tra cỡ trước khi thêm')
+                      : newLines.length
+                        ? t('Add to shopping bag', 'Thêm vào giỏ') + ' · ' + newLines.length
+                        : t('View shopping bag', 'Xem giỏ hàng')}
+                  </button>
+                </>
+              )}
               {(modal === 'item' ? [which] : all).map((id) => {
                 let p = byId[id],
-                  a = advise(p, body)
+                  a = advise(p, body, owned.includes(id))
                 return (
                   <section className="fit" key={id}>
                     <div className="flex">
@@ -858,29 +1037,34 @@ export default function Home() {
                     </button>
                     {a.state === 'conflict' && (
                       <p className="warning">
-                        {t('No size covers your measurements', 'Không cỡ nào khớp')}
+                        {a.unavailable
+                          ? t('Your matching size is sold out.', 'Cỡ phù hợp đã hết hàng.')
+                          : t('No size covers your measurements', 'Không cỡ nào khớp')}
                       </p>
                     )}
                     {!owned.includes(id) && (
                       <Without t={t} q={q} look={look} id={id} cache={cache.current} apply={apply} />
                     )}
-                    {!owned.includes(id) && (
-                      <a
-                        target="_blank"
-                        rel="noreferrer"
-                        className="secondary wide"
-                        href={
-                          p.url +
-                          '?lang=' +
-                          (vi ? 'vi' : 'en') +
-                          '&size=' +
-                          encodeURIComponent(size(id))
-                        }
-                      >
-                        {t('Shop', 'Mua tại')} {p.brand}
-                        <ExternalLink />
-                      </a>
-                    )}
+                    {!owned.includes(id) &&
+                      !!size(id) &&
+                      p.chart.some((row) => row.label === size(id) && row.units > 0) &&
+                      (!needsApproval || override === guardKey) && (
+                        <a
+                          target="_blank"
+                          rel="noreferrer"
+                          className="secondary wide"
+                          href={
+                            p.url +
+                            '?lang=' +
+                            (vi ? 'vi' : 'en') +
+                            '&size=' +
+                            encodeURIComponent(size(id))
+                          }
+                        >
+                          {t('Shop', 'Mua tại')} {p.brand}
+                          <ExternalLink />
+                        </a>
+                      )}
                   </section>
                 )
               })}

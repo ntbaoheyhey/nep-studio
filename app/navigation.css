@@ -444,3 +444,388 @@ html:has(.navDialog[open]) {
     display: none;
   }
 }
+/* Keep store actions distinct from the Studio plan at every width. */
+.studioDrawers {
+  --tile: #f4f2ee;
+  --hair: #dcd5cd;
+  --dim: #665c55;
+}
+.store .singleTry {
+  margin-top: 18px;
+}
+.store .quickTry {
+  left: 10px;
+  right: auto;
+}
+.store .quickPair {
+  border: 1px solid #e2dbd3;
+  min-height: 44px;
+  background: rgb(255 254 250 / 96%);
+  font-size: 0.875rem;
+}
+.store .quickPair:hover {
+  background: var(--wine);
+  color: white;
+}
+.planTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+  padding: 4px 0;
+}
+.planTools button {
+  gap: 6px;
+  color: var(--wine);
+  font-size: 0.875rem;
+}
+.savedPiece {
+  display: flex;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  margin-block: 8px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.savedPiece img {
+  background: var(--paper);
+  border-radius: 10px;
+  width: 56px;
+  height: 64px;
+  object-fit: contain;
+}
+.content .previewDisclosure,
+.content .ruleHint {
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.42;
+}
+.previewChoice,
+.eraseNotice {
+  display: grid;
+  gap: 8px;
+  background: #f3efe8;
+  color: var(--ink);
+  padding: 14px;
+  border-radius: 12px;
+  margin-block: 12px;
+  font-size: 0.92rem;
+  text-align: left;
+}
+.eraseNotice {
+  width: 100%;
+  flex: none;
+}
+.eraseNotice[role='alert'] {
+  background: #fff0e6;
+}
+.eraseNotice button {
+  justify-self: start;
+}
+.previewChoice button {
+  background: var(--chrome-bg);
+}
+@media (max-width: 780px) {
+  .store .quickPair {
+    background: var(--chrome-bg);
+    padding: 0 9px;
+    border-radius: 16px;
+    gap: 4px;
+    min-width: 55px;
+  }
+  .store .quickTry {
+    left: 5px;
+    right: auto;
+  }
+  .store .quickPair span {
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 424px) {
+  .store .quickPair svg {
+    display: none;
+  }
+  .store .quickPair {
+    padding: 0 7px;
+    min-width: 58px;
+  }
+}
+@media (max-width: 360px) {
+  .planTools svg {
+    display: none;
+  }
+  .store .quickPair {
+    padding: 0 4px;
+  }
+}
+.demoWardrobe {
+  border-block: 1px solid var(--rule);
+  padding: 10px 0;
+  margin: 3px 0 14px;
+  display: flex;
+  align-items: center;
+  color: var(--wine);
+  width: 100%;
+  gap: 12px;
+}
+.demoWardrobe span {
+  display: flex;
+}
+.demoWardrobe img {
+  width: 34px;
+  height: 42px;
+  background: white;
+  object-fit: contain;
+  border-radius: 7px;
+  border: 1px solid var(--rule);
+  rotate: -5deg;
+}
+.demoWardrobe img + img {
+  rotate: 6deg;
+  margin-left: -5px;
+}
+.wardrobeDay {
+  margin: 16px 0;
+  border-block: 1px solid var(--rule);
+  padding: 14px 0;
+}
+.dayTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dayTitle strong {
+  font: 540 1.38rem/1.1 var(--serif);
+}
+.dayTitle span {
+  color: var(--wine);
+  font-weight: 650;
+}
+.dayColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 6px 0 10px;
+}
+.dayColumns select {
+  min-width: 0;
+  padding-left: 7px;
+  font-size: 1rem;
+}
+.dayButton {
+  flex-direction: column;
+  width: 100%;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 8px 4px;
+  gap: 7px;
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+.dayButton[aria-pressed='true'] {
+  border-color: var(--wine);
+  color: var(--wine);
+  background: #f9efee;
+}
+.dayButton span {
+  display: flex;
+  width: 100%;
+  height: 94px;
+  justify-content: center;
+  align-items: center;
+}
+.dayButton img {
+  min-width: 0;
+  max-height: 94px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.dayButton .dayResult {
+  mix-blend-mode: normal;
+}
+.store .wardrobeDay p {
+  color: var(--dim);
+  font-size: 0.9rem;
+  margin-top: 6px;
+}
+@media (max-width: 390px) {
+  .dayColumns select {
+    padding-inline: 5px 18px;
+    background-position: right 5px center;
+  }
+  .dayButton {
+    min-height: 139px;
+  }
+}
+
+.qualityChecks {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.qualityChecks label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.qualityChecks select {
+  min-width: 0;
+  padding-left: 7px;
+}
+.previewHolder:has(.wardrobeDay) {
+  scroll-margin-top: 0;
+}
+.purchaseGuard,
+.stepReview {
+  background: #f8efea;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: var(--ink);
+  margin-block: 12px;
+  font-size: 0.94rem;
+}
+.purchaseGuard .consent {
+  margin: 8px 0 0;
+}
+.purchaseGuard p {
+  margin: 0 0 8px;
+  font-size: 0.94rem;
+}
+.stepReview {
+  display: grid;
+  gap: 6px;
+}
+.stepReview .flex {
+  flex-wrap: wrap;
+}
+.stepReview .flex button {
+  padding: 0 12px;
+}
+.reviewEach {
+  margin: 8px 0 3px;
+}
+@media (max-width: 780px) {
+  .store .shopTitle {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding-bottom: 6px;
+  }
+  .store .studioTeaser {
+    display: flex;
+    justify-content: flex-start;
+    gap: 14px;
+    min-width: 0;
+    width: 100%;
+    border-radius: 12px;
+    padding: 7px 12px;
+    background: var(--accent-soft);
+  }
+  .store .studioTeaser > span:nth-child(2) {
+    display: grid;
+    gap: 1px;
+    text-align: left;
+  }
+  .store .studioTeaser small {
+    font-size: 0.74rem;
+  }
+  .store .studioTeaser b {
+    font-size: 1.06rem;
+    margin: 0;
+    line-height: 1.12;
+  }
+  .store .studioTeaser .duo img {
+    height: 39px;
+    width: 28px;
+  }
+}
+.stockNote,
+.bagCheck p {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.sizeOptions button:disabled,
+.chip.size:disabled {
+  text-decoration: line-through;
+}
+.bagCheck {
+  padding: 10px;
+  background: #fcf1e8;
+  border-radius: 10px;
+  color: var(--ink);
+  margin-bottom: 7px;
+}
+.bagCheck .consent {
+  margin: 5px 0;
+  align-items: center;
+  font-size: 0.89rem;
+}
+.bagCheck .link {
+  font-size: 0.9rem;
+}
+.wardrobeOffer {
+  background: var(--accent-soft);
+  border-radius: 12px;
+  margin-block: 12px;
+  padding: 12px;
+}
+.wardrobeOffer span {
+  display: block;
+  font-size: 0.91rem;
+  margin-bottom: 6px;
+}
+.wardrobeOffer button {
+  background: var(--chrome-bg);
+}
+.bagSize {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-block: 5px;
+}
+.bagSize select {
+  width: auto;
+  max-width: 100%;
+  padding-block: 8px;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.tryChange {
+  margin-block: 6px;
+}
+.heard {
+  display: block;
+  font-size: 0.9rem;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid #d4bfc0;
+  color: var(--wine);
+}
+.savedPlan {
+  padding: 15px;
+  border-radius: 13px;
+  background: var(--paper);
+  margin: 12px 0;
+}
+.planThumbs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block: 11px;
+}
+.planThumbs .swatch {
+  background: var(--chrome-bg);
+  border-radius: 7px;
+}
+.savedPlan .secondary {
+  background: var(--chrome-bg);
+}

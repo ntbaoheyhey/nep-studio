@@ -20,13 +20,31 @@ import {
   ScanLine,
 } from 'lucide-react'
 import { catalog, byId, occasions, labels, fabric } from '../lib/catalog.mjs'
-import { advise, fold } from '../lib/engine.mjs'
-import { addLine } from '../lib/wardrobe.mjs'
+import { advise, fold, outsideChart } from '../lib/engine.mjs'
+import { addLine, replaceVariant } from '../lib/wardrobe.mjs'
+import { availableUnits } from '../lib/stock.mjs'
 import { dims } from '../lib/validate.mjs'
 import { Sheet, money } from './ui'
-import { Try } from './forms'
+import { Try, EraseNotice } from './forms'
 import { Wardrobe } from './wardrobe'
 
+function modeSummary(mode) {
+  if (mode.loading)
+    return [
+      'Pair for free. AI previews use 1 credit per item.',
+      'Phối miễn phí. Thử ảnh AI dùng 1 lượt mỗi món.',
+    ]
+  const n = Math.min(mode.available, mode.sessionRemaining ?? 6)
+  if (!mode.live || !n)
+    return [
+      'Pair for free. Public AI previews unavailable.',
+      'Phối miễn phí. Hiện hết lượt thử AI công khai.',
+    ]
+  return [
+    'Pair for free. Try on · 1 credit per item. ' + n + ' left.',
+    'Phối miễn phí. Thử ảnh · 1 lượt mỗi món. Còn ' + n + ' lượt.',
+  ]
+}
 export const order = [
   't1',
   'b1',
@@ -202,7 +220,29 @@ function Measurements({ t, body, update, close }) {
   )
 }
 
+export function useShopBag() {
+  const [drawer, show] = useState(''),
+    [cart, setCart] = useState([])
+  useEffect(() => {
+    setCart(
+      retrieve('bag').filter(
+        (x) =>
+          typeof x?.sku === 'string' &&
+          byId[x.sku]?.chart?.some((r) => r.label === x.size) &&
+          Number.isInteger(x.qty) &&
+          x.qty > 0 &&
+          x.qty <= 9,
+      ),
+    )
+  }, [])
+  const updateBag = (a) => {
+    setCart(a)
+    remember('bag', a)
+  }
+  return { cart, updateBag, drawer, show }
+}
 export default function Storefront({
+  shopBag,
   route,
   inStudio,
   overlayOpen,
@@ -221,14 +261,14 @@ export default function Storefront({
   fit,
   trial,
 }) {
-  const [drawer, show] = useState(''),
-    [cat, setCat] = useState('all'),
+  const { cart, updateBag, drawer, show } = shopBag
+  const quick = useRef('')
+  const [cat, setCat] = useState('all'),
     [occ, setOcc] = useState(''),
     [sort, setSort] = useState('edit'),
     [query, search] = useState(''),
     [searching, toggleSearch] = useState(false)
-  const [cart, setCart] = useState([]),
-    [stars, fav] = useState([]),
+  const [stars, fav] = useState([]),
     [favoriteOnly, only] = useState(false),
     [label, setLabel] = useState('')
   const [msg, note] = useState(''),
@@ -247,8 +287,16 @@ export default function Storefront({
     p = byId[id]?.id ? byId[id] : null
   const wardrobe = part === 'wardrobe' && !!p
   const name = (x) => t(x.en, x.vi)
+  const intro = modeSummary(trial.mode)
   const size = p ? selected[id] || advise(p, body).row?.label || '' : ''
   const advice = p ? advise(p, body) : null
+  const outside = p ? outsideChart(p, body, size) : []
+  const [confirmed, confirmSize] = useState('')
+  const [approvedLines, setApprovedLines] = useState({})
+  useEffect(() => setApprovedLines({}), [body, drawer])
+  const choiceKey = JSON.stringify([id, size, body])
+  const needsConfirmation = outside.length > 0 && confirmed !== choiceKey
+  useEffect(() => confirmSize(''), [choiceKey, route])
   const count = cart.reduce((n, r) => n + r.qty, 0)
   const total = cart.reduce((n, r) => n + r.qty * byId[r.sku].price, 0)
   const open = (newRoute) => {
@@ -265,16 +313,6 @@ export default function Storefront({
     go(newRoute)
   }
   useEffect(() => {
-    setCart(
-      retrieve('bag').filter(
-        (x) =>
-          typeof x?.sku === 'string' &&
-          byId[x.sku]?.chart?.some((r) => r.label === x.size) &&
-          Number.isInteger(x.qty) &&
-          x.qty > 0 &&
-          x.qty <= 9,
-      ),
-    )
     fav(retrieve('star').filter((k) => typeof k === 'string' && !!byId[k]?.id))
     return () => {
       for (const x of stored.current) URL.revokeObjectURL(x.thumb)
@@ -290,6 +328,10 @@ export default function Storefront({
     show('')
     note('')
     setPair([])
+    if (p && part === 'product' && quick.current === id) {
+      quick.current = ''
+      startTry([])
+    }
     if (prev.current !== route) {
       prev.current = route
       if (part === 'shop') {
@@ -359,18 +401,16 @@ export default function Storefront({
     fav(a)
     remember('star', a)
   }
-  const updateBag = (a) => {
-    setCart(a)
-    remember('bag', a)
-  }
   function add() {
+    if (needsConfirmation) return
     if (!p || !size) {
       note(t('Choose a size to add this piece.', 'Hãy chọn cỡ để thêm vào giỏ.'))
       document.getElementById('store-sizes')?.focus()
       return
     }
-    if (cart.some((x) => x.sku === id && x.size === size && x.qty >= 9)) {
-      note(t('This size is already at the limit of 9.', 'Đã đạt giới hạn 9 món cùng cỡ.'))
+    const units = availableUnits(p, size)
+    if (!units || cart.some((x) => x.sku === id && x.size === size && x.qty >= units)) {
+      note(t('No more units of this size are available.', 'Cỡ này không còn thêm hàng.'))
       return
     }
     updateBag(addLine(cart, id, size))
@@ -415,6 +455,7 @@ export default function Storefront({
   if (sort !== 'edit')
     products.sort((a, b) => (sort === 'low' ? a.price - b.price : b.price - a.price))
   const drawerTitle = {
+    stars: t('Saved pieces', 'Món đã lưu'),
     cart: t('Shopping bag', 'Giỏ hàng'),
     fit: t('My fit', 'Số đo của tôi'),
     render: t('Try on me', 'Thử trên ảnh'),
@@ -470,14 +511,14 @@ export default function Storefront({
         return open('shop')
       }
       case 'saved':
-        if (inStudio) return studioActions.saved()
+        if (inStudio) return show('stars')
         returnItem.current = null
         reset()
         only(!favoriteOnly)
         restore.current = 0
         return open('shop')
       case 'bag':
-        return inStudio ? studioActions.bag() : show('cart')
+        return show('cart')
     }
   }
   return (
@@ -487,8 +528,8 @@ export default function Storefront({
         studio={inStudio}
         searching={route === 'shop' && searching}
         favoriteOnly={!inStudio && favoriteOnly}
-        saved={inStudio ? studioActions.savedCount : stars.length}
-        bag={inStudio ? studioActions.purchaseCount : count}
+        saved={stars.length}
+        bag={count}
       />
       <div className={inStudio ? 'studioDrawers' : 'store'}>
         {!inStudio && (
@@ -513,12 +554,7 @@ export default function Storefront({
                         </>
                       )}
                     </h1>
-                    <p>
-                      {t(
-                        'Choose a piece to pair with your clothes.',
-                        'Chọn một món rồi thử phối với đồ bạn đang có.',
-                      )}
-                    </p>
+                    <p>{t(...intro)}</p>
                   </div>
                   <button
                     className="studioTeaser"
@@ -531,7 +567,7 @@ export default function Storefront({
                     </span>
                     <span>
                       <small>{t('Outfit studio', 'Phòng phối đồ')}</small>
-                      <b>{t('Two looks, one change', 'Hai dịp, đổi một món')}</b>
+                      <b>{t('Office to dinner · one change', 'Công sở đến hẹn tối · đổi một món')}</b>
                     </span>
                   </button>
                 </div>
@@ -637,6 +673,17 @@ export default function Storefront({
                         </button>
                         {heart(x)}
                         <button
+                          className="quickPair quickTry"
+                          aria-label={t('Try on · ', 'Thử ảnh · ') + name(x)}
+                          onClick={() => {
+                            quick.current = x.id
+                            open('product/' + x.id)
+                          }}
+                        >
+                          <ScanLine />
+                          <span>{t('Try on', 'Thử ảnh')}</span>
+                        </button>
+                        <button
                           className="quickPair"
                           aria-label={
                             t('Pair with my clothes · ', 'Phối với đồ của mình · ') + name(x)
@@ -694,6 +741,14 @@ export default function Storefront({
                           {tint(p, t)}
                         </span>
                       </div>
+                      <button className="primary wide singleTry" onClick={() => startTry([])}>
+                        <Camera />
+                        {cache.current[p.id]?.file
+                          ? t('View result', 'Xem kết quả')
+                          : pending.has(p.id)
+                            ? t('Retrieve result · 0 new credits', 'Lấy lại kết quả · 0 lượt mới')
+                            : t('Try this item · 1 credit', 'Thử trên ảnh · 1 lượt')}
+                      </button>
                       <button className="pairCTA" onClick={() => open('wardrobe/' + id)}>
                         <span className="lens">
                           <ScanLine />
@@ -719,6 +774,8 @@ export default function Storefront({
                         {p.chart.map((x) => (
                           <button
                             key={x.label}
+                            disabled={x.units === 0}
+                            title={x.units === 0 ? t('Sold out', 'Hết hàng') : undefined}
                             aria-pressed={x.label === size}
                             onClick={() => {
                               setSize(id, x.label)
@@ -729,7 +786,23 @@ export default function Storefront({
                           </button>
                         ))}
                       </div>
-                      {advice.state === 'conflict' ? (
+                      {p.chart.some((x) => x.units === 0) && (
+                        <p className="stockNote">
+                          {t('Sold out', 'Hết hàng')} ·{' '}
+                          {p.chart
+                            .filter((x) => !x.units)
+                            .map((x) => x.label)
+                            .join(', ')}
+                        </p>
+                      )}
+                      {advice.unavailable ? (
+                        <p className="warning">
+                          {t(
+                            'The size matching your measurements is sold out.',
+                            'Cỡ phù hợp với số đo của bạn đã hết hàng.',
+                          )}
+                        </p>
+                      ) : advice.state === 'conflict' ? (
                         <p className="warning">
                           {t(
                             'No size matches every saved measurement. Check the chart before choosing.',
@@ -751,15 +824,35 @@ export default function Storefront({
                           {msg}
                         </p>
                       )}
-                      <button className="primary wide addLine" onClick={add}>
+                      {!!outside.length && (
+                        <div className="purchaseGuard">
+                          <b>
+                            {size} · {t('Outside the size chart', 'Ngoài khoảng số đo')}
+                          </b>
+                          {outside.map((d) => (
+                            <p key={d.k}>
+                              {t(...labels[d.k])} {d.value} cm · {size} {d.range.join('–')} cm
+                            </p>
+                          ))}
+                          <label className="consent">
+                            <input
+                              type="checkbox"
+                              checked={!needsConfirmation}
+                              onChange={(e) => confirmSize(e.target.checked ? choiceKey : '')}
+                            />
+                            {t('Add this size anyway', 'Vẫn chọn cỡ này')}
+                          </label>
+                        </div>
+                      )}
+                      <button
+                        disabled={needsConfirmation}
+                        className="primary wide addLine"
+                        onClick={add}
+                      >
                         <ShoppingBag />
                         {t('Add to bag', 'Thêm vào giỏ')}
                       </button>
                       <div className="secondaryRow">
-                        <button className="link" onClick={() => startTry([])}>
-                          <Camera />
-                          {t('Try this item', 'Thử riêng món này')}
-                        </button>
                         <button className="link" onClick={() => studio(p)}>
                           <Layers />
                           {t('Complete the look', 'Phối trọn bộ')}
@@ -799,12 +892,21 @@ export default function Storefront({
               </>
             )}
             <footer>
+              <EraseNotice t={t} state={trial.deletion} retry={trial.retryErase} />
               <span>
                 Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập mẫu · Nhãn hàng hư cấu')}
               </span>
               <button className="link" onClick={brand}>
                 {t('For labels', 'Cho thương hiệu')}
               </button>
+              {(photo || kept.length > 0) && (
+                <span>
+                  {t(
+                    'Clearing unlinks results across all Nếp tabs in this browser.',
+                    'Xóa sẽ gỡ liên kết kết quả ở mọi thẻ Nếp trên trình duyệt này.',
+                  )}
+                </span>
+              )}
               {(photo || kept.length > 0) && (
                 <button className="link" onClick={clearAll}>
                   <Trash2 />
@@ -876,8 +978,47 @@ export default function Storefront({
                 </div>
               </>
             )}
+            {drawer === 'stars' && (
+              <>
+                {!stars.length && (
+                  <p>
+                    {t(
+                      'Save products with the heart in Shop.',
+                      'Nhấn tim trong Cửa hàng để lưu sản phẩm.',
+                    )}
+                  </p>
+                )}
+                {stars.map((k) => (
+                  <button key={k} className="savedPiece" onClick={() => open('product/' + k)}>
+                    <img src={byId[k].thumb} alt="" />
+                    {name(byId[k])}
+                  </button>
+                ))}
+                <button
+                  className="secondary wide"
+                  onClick={() => {
+                    close()
+                    studioActions.saved()
+                  }}
+                >
+                  {t('Saved looks', 'Bộ đã lưu')} · {studioActions.savedCount}
+                </button>
+              </>
+            )}
             {drawer === 'cart' && (
               <>
+                {inStudio && (
+                  <button
+                    className="link wide"
+                    onClick={() => {
+                      close()
+                      studioActions.bag()
+                    }}
+                  >
+                    {t('Studio shopping list', 'Danh sách mua của Studio')} ·{' '}
+                    {studioActions.purchaseCount}
+                  </button>
+                )}
                 {count ? (
                   <>
                     <p>
@@ -888,6 +1029,11 @@ export default function Storefront({
                     </p>
                     {cart.map((x) => {
                       const it = byId[x.sku],
+                        units = availableUnits(it, x.size),
+                        warnings = outsideChart(it, body, x.size),
+                        lineKey = JSON.stringify([it.id, x.size, body]),
+                        requires =
+                          warnings.length > 0 && !(approvedLines[lineKey] ?? lineKey === confirmed),
                         others = cart.filter((y) => y !== x),
                         adjust = (qty) => updateBag(cart.map((r) => (r === x ? { ...r, qty } : r)))
                       return (
@@ -912,7 +1058,7 @@ export default function Storefront({
                               {x.qty}
                               <button
                                 aria-label={t('Increase quantity', 'Thêm một')}
-                                disabled={x.qty === 9}
+                                disabled={x.qty >= units}
                                 onClick={() => adjust(x.qty + 1)}
                               >
                                 <Plus />
@@ -924,20 +1070,107 @@ export default function Storefront({
                                 <Trash2 />
                               </button>
                             </div>
-                            <a
-                              className="link"
-                              href={
-                                it.url +
-                                '?lang=' +
-                                (vi ? 'vi' : 'en') +
-                                '&from=shop&size=' +
-                                encodeURIComponent(x.size)
-                              }
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {t('View at label', 'Xem tại hãng')} <ExternalLink />
-                            </a>
+                            {x.qty > units ? (
+                              <p role="alert" className="warning">
+                                {units
+                                  ? t(
+                                      'Only ' + units + ' left. Reduce the quantity.',
+                                      'Chỉ còn ' + units + ' món. Hãy giảm số lượng.',
+                                    )
+                                  : t('Sold out. Choose another size.', 'Đã hết hàng. Chọn cỡ khác.')}
+                              </p>
+                            ) : null}
+                            {!!warnings.length && (
+                              <div className="bagCheck">
+                                <b>
+                                  {t('Check this size', 'Kiểm tra cỡ này')} · {x.size}
+                                </b>
+                                {warnings.map((w) => (
+                                  <p key={w.k}>
+                                    {t(...labels[w.k])} {w.value} cm · {x.size} {w.range.join('–')} cm
+                                  </p>
+                                ))}
+                                <label className="consent">
+                                  <input
+                                    type="checkbox"
+                                    checked={!requires}
+                                    onChange={(e) =>
+                                      setApprovedLines((old) => ({
+                                        ...old,
+                                        [lineKey]: e.target.checked,
+                                      }))
+                                    }
+                                  />
+                                  {t('Keep this size', 'Giữ cỡ này')}
+                                </label>
+                              </div>
+                            )}
+                            <label className="bagSize">
+                              {t('Change size', 'Đổi cỡ')}
+                              <select
+                                value={x.size}
+                                aria-label={
+                                  t('Change size for ', 'Đổi cỡ ') + name(it) + ' · ' + x.size
+                                }
+                                onChange={(e) => {
+                                  const next = e.target.value
+                                  const updated = replaceVariant(
+                                    cart,
+                                    x,
+                                    next,
+                                    availableUnits(it, next),
+                                  )
+                                  if (updated === cart) return
+                                  updateBag(updated)
+                                  setSize(it.id, next)
+                                  confirmSize('')
+                                  setApprovedLines((old) => ({
+                                    ...old,
+                                    [lineKey]: false,
+                                    [JSON.stringify([it.id, next, body])]: false,
+                                  }))
+                                }}
+                              >
+                                {it.chart.map((row) => {
+                                  const into = others.find(
+                                    (item) => item.sku === it.id && item.size === row.label,
+                                  )
+                                  const blocked = row.units < x.qty + (into?.qty || 0)
+                                  return (
+                                    <option
+                                      key={row.label}
+                                      value={row.label}
+                                      disabled={blocked && row.label !== x.size}
+                                    >
+                                      {row.label}
+                                      {blocked
+                                        ? t(' · stock limit', ' · thiếu hàng')
+                                        : into
+                                          ? t(' · merge', ' · gộp')
+                                          : ''}
+                                    </option>
+                                  )
+                                })}
+                              </select>
+                            </label>
+                            {!requires && x.qty <= units && (
+                              <a
+                                className="link"
+                                href={
+                                  it.url +
+                                  '?lang=' +
+                                  (vi ? 'vi' : 'en') +
+                                  '&from=shop&size=' +
+                                  encodeURIComponent(x.size) +
+                                  '&qty=' +
+                                  x.qty
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {t('View at label', 'Xem tại hãng')} <ExternalLink />
+                              </a>
+                            )}
                           </div>
                         </div>
                       )
@@ -990,7 +1223,12 @@ export default function Storefront({
                   reloadMode={load}
                   onFinish={finish}
                   onBag={
-                    size && cart.find((x) => x.sku === id && x.size === size)?.qty !== 9 ? add : null
+                    size &&
+                    !needsConfirmation &&
+                    (cart.find((x) => x.sku === id && x.size === size)?.qty || 0) <
+                      availableUnits(p, size)
+                      ? add
+                      : null
                   }
                   open={show}
                 />

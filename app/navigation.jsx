@@ -103,8 +103,8 @@ export function SiteHeader({
             </button>
             <button
               className="ico"
-              aria-pressed={studio ? undefined : favoriteOnly}
-              aria-label={studio ? t('Saved looks', 'Bộ đã lưu') : t('Saved pieces', 'Món đã lưu')}
+              aria-pressed={favoriteOnly}
+              aria-label={t('Saved pieces', 'Món đã lưu')}
               onClick={() => activate('saved')}
             >
               <Heart fill={favoriteOnly ? 'currentColor' : 'none'} />
@@ -112,9 +112,7 @@ export function SiteHeader({
             </button>
             <button
               className="ico"
-              aria-label={
-                studio ? t('Shopping list', 'Danh sách mua') : t('Shopping bag', 'Giỏ hàng')
-              }
+              aria-label={t('Shopping bag', 'Giỏ hàng')}
               onClick={() => activate('bag')}
             >
               <ShoppingBag />

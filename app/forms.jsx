@@ -34,6 +34,11 @@ export function errorText(t, code) {
       'Could not retrieve this step. Keep this tab open and retry to reuse finished layers.',
       'Chưa tải được bước này. Giữ thẻ đang mở và bấm thử lại để dùng tiếp các bước đã xong.',
     )
+  if (code === 'BILLING_UNKNOWN')
+    return t(
+      'The earlier submission is unconfirmed. Its credit remains reserved. Keep this tab open and contact support before starting another run.',
+      'Chưa xác nhận được lần gửi trước. Lượt đó vẫn được giữ. Hãy giữ thẻ này và liên hệ hỗ trợ trước khi thử bộ mới.',
+    )
   if (code === 'SESSION')
     return t(
       'Allow cookies for this site and reopen the fitting room.',
@@ -73,6 +78,40 @@ export function errorText(t, code) {
     'Mất kết nối hoặc chưa thể thử. Hãy thử lại cùng bộ.',
   )
 }
+export function EraseNotice({ t, state, retry }) {
+  if (!state) return null
+  return (
+    <div className="eraseNotice" role={state === 'error' ? 'alert' : 'status'}>
+      <strong>
+        {state === 'pending'
+          ? t(
+              'Cleared in this tab. Unlinking from Nếp…',
+              'Đã xóa trong thẻ. Đang gỡ liên kết tại Nếp…',
+            )
+          : state === 'done'
+            ? t(
+                'Cleared in this tab and unlinked from Nếp.',
+                'Đã xóa trong thẻ và gỡ liên kết tại Nếp.',
+              )
+            : t(
+                'Cleared in this tab. Server unlinking is unconfirmed.',
+                'Đã xóa trong thẻ. Chưa xác nhận gỡ liên kết trên máy chủ.',
+              )}
+      </strong>
+      {state === 'error' && (
+        <button className="link" onClick={retry}>
+          {t('Retry unlinking', 'Thử gỡ lại')}
+        </button>
+      )}
+      <span>
+        {t(
+          'Clothsy may retain uploads for 35 days and review copies for 90 days.',
+          'Clothsy có thể giữ ảnh tải lên 35 ngày và bản kiểm tra 90 ngày.',
+        )}
+      </span>
+    </div>
+  )
+}
 export function Try({
   t,
   ids: clothes,
@@ -93,6 +132,8 @@ export function Try({
   mode,
   open,
   pending,
+  deletion,
+  retryErase,
   code,
   setCode,
 }) {
@@ -109,15 +150,54 @@ export function Try({
   const [paused, setPaused] = useState(false)
   const [preparing, setPreparing] = useState(false)
   const stop = useRef(false)
-  const queue = makeQueue([...clothes.map((k) => byId[k]), ...personal], addons)
+  const [checkEach, toggleCheck] = useState(false)
+  const [waitingForUser, waitForUser] = useState(false)
+  const decision = useRef(null)
+  function checkpoint() {
+    return new Promise((resolve) => {
+      waitForUser(true)
+      const timeout = setTimeout(() => decision.current?.(false), 90000)
+      decision.current = (answer) => {
+        clearTimeout(timeout)
+        decision.current = null
+        waitForUser(false)
+        resolve(answer)
+      }
+    })
+  }
+  const [previewCount, selectCount] = useState(null)
+  const fullQueue = makeQueue([...clothes.map((k) => byId[k]), ...personal], addons)
+  const queue =
+    previewCount === 'last'
+      ? fullQueue.slice(-1)
+      : previewCount
+        ? fullQueue.slice(0, previewCount)
+        : fullQueue
+  const partial = queue.length < fullQueue.length
+  function previewOnly(n) {
+    selectCount(n)
+    setConsent(false)
+    setReview(null)
+    setPaused(false)
+    setStep(null)
+    error('')
+    document.querySelector('dialog .content')?.scrollTo(0, 0)
+  }
   const ids = queue.map(stepId),
     items = queue.map((x) => (typeof x === 'string' ? byId[x] : x))
   const { completed, remaining: limit } = progressOf(queue, cache)
   const recovering = limit > 0 && pending.has(prefix(queue, completed.length + 1))
   const sessionFull = mode.sessionRemaining != null && mode.sessionRemaining < limit
   const short = sessionFull || (!code && mode.available < limit)
+  const room = Math.max(0, Math.min(mode.sessionRemaining ?? 6, code ? 6 : mode.available))
+  const fallback = completed.length + room
   const canRun =
-    photo && !busy && !preparing && limit > 0 && (recovering || (consent && mode.live && !short))
+    deletion !== 'pending' &&
+    photo &&
+    !busy &&
+    !preparing &&
+    limit > 0 &&
+    (recovering || (consent && mode.live && !short))
   const at = Math.min(review ?? completed.length - 1, completed.length - 1)
   const original = source === 'previous' && at > 0 ? completed[at - 1]?.src : photo?.src
   const result = limit === 0 ? completed.at(-1)?.src : null
@@ -127,6 +207,7 @@ export function Try({
     return () => {
       active.current = false
       ref.current?.abort()
+      decision.current?.(false)
     }
   }, [])
   async function addAccessory(e) {
@@ -185,7 +266,9 @@ export function Try({
     stop.current = false
     setStopping(false)
     setPaused(false)
-    const plan = !recovering && personal.length ? outfitPlan(queue, limit, crypto.randomUUID()) : null
+    const chain = recovering ? null : { run: crypto.randomUUID(), count: limit, index: 0 }
+    const plan = chain && personal.length ? outfitPlan(queue, limit, chain.run) : null
+    let finished = false
     setBusy(true)
     setReview(null)
     error('')
@@ -222,16 +305,24 @@ export function Try({
             signal,
             progress,
             plan ? { ...plan, step: index } : null,
+            undefined,
+            undefined,
+            chain ? { ...chain, index: index - completed.length } : null,
           )
         },
-        { prepare: nextInput, shouldStop: () => stop.current },
+        { prepare: nextInput, shouldStop: () => stop.current, review: checkEach ? checkpoint : null },
       )
+      finished = !!output
       if (!output || runQueue.length < queue.length) setPaused(true)
     } catch (e) {
       if (!abort.signal.aborted) error(e.message)
     } finally {
       ref.current = null
-      reloadMode()
+      if (chain && !finished)
+        post('release', null, { 'x-chain': JSON.stringify(chain) })
+          .catch(() => {})
+          .finally(reloadMode)
+      else reloadMode()
       clearInterval(clock)
       setReview(null)
       setBusy(false)
@@ -260,7 +351,35 @@ export function Try({
   const viewed = completed[at]
   return (
     <>
-      {busy && (
+      {!busy && <EraseNotice t={t} state={deletion} retry={retryErase} />}
+      {!busy && (
+        <p className="previewDisclosure">
+          {t(
+            'AI previews show styling only. Changing size does not change the image. Check the sample chart for fit.',
+            'Ảnh AI chỉ minh họa cách phối. Đổi cỡ không thay đổi ảnh. Xem bảng cỡ mẫu để đối chiếu số đo.',
+          )}
+        </p>
+      )}
+      {waitingForUser && (
+        <div className="stepReview">
+          <strong role="status">
+            {t(
+              'Review the image before another credit is used.',
+              'Xem ảnh trước khi dùng thêm lượt.',
+            )}
+          </strong>
+          <span>{t('Pauses after 90 seconds.', 'Tự dừng sau 90 giây.')}</span>
+          <div className="flex">
+            <button className="secondary" onClick={() => decision.current?.(false)}>
+              {t('Stop here', 'Dừng tại đây')}
+            </button>
+            <button className="primary grow" onClick={() => decision.current?.(true)}>
+              {t('Approve next step', 'Duyệt bước tiếp')}
+            </button>
+          </div>
+        </div>
+      )}
+      {busy && !waitingForUser && (
         <div className="activeQueue" role="status">
           <span>
             <LoaderCircle className="spin" />{' '}
@@ -303,8 +422,8 @@ export function Try({
         <div className="receipt">
           <p role="status">
             {t(
-              'This step was already submitted. Retrieve it without starting a new try-on.',
-              'Bước này đã được gửi. Bạn có thể lấy lại ảnh mà không tạo lượt thử mới.',
+              'Check the previous request without starting a new try-on.',
+              'Kiểm tra yêu cầu trước mà không tạo lượt thử mới.',
             )}
           </p>
           <button className="primary wide" disabled={!canRun} onClick={run}>
@@ -355,11 +474,69 @@ export function Try({
           ) : null}
         </>
       )}
+      {!busy &&
+        !recovering &&
+        !result &&
+        short &&
+        mode.live &&
+        !shopping &&
+        room > 0 &&
+        fallback < queue.length && (
+          <div className="previewChoice">
+            <strong>{t('Within your allowance', 'Vừa số lượt còn lại')}</strong>
+            <span>
+              {items
+                .slice(0, fallback)
+                .map((x) => t(x.en, x.vi))
+                .join(' + ')}
+            </span>
+            <button className="secondary wide" onClick={() => previewOnly(fallback)}>
+              {t('Preview these only', 'Chỉ thử các món này')} · {room}{' '}
+              {t(room === 1 ? 'credit' : 'credits', 'lượt')}
+            </button>
+          </div>
+        )}
+      {!busy &&
+        !recovering &&
+        short &&
+        mode.live &&
+        !shopping &&
+        !partial &&
+        room > 0 &&
+        queue.length > 1 &&
+        !addons.length && (
+          <button className="secondary wide tryChange" onClick={() => previewOnly('last')}>
+            {t('Try only ', 'Chỉ thử ') + t(items.at(-1).en, items.at(-1).vi).toLowerCase()} ·{' '}
+            {cache[ids.at(-1)]?.file ? t('Ready', 'Đã có') : t('1 credit', '1 lượt')}
+          </button>
+        )}
+      {!busy && !recovering && short && room === 0 && !shopping && (
+        <button className="secondary wide" onClick={() => open('compare')}>
+          {t('Compare for free', 'So sánh miễn phí')}
+        </button>
+      )}
+      {partial && !busy && (
+        <p className="previewChoice">
+          {t(
+            previewCount === 'last'
+              ? 'Only the selected garment changes. Wear your other layers in the photo.'
+              : 'Previewing a subset. Your saved plan is unchanged.',
+            previewCount === 'last'
+              ? 'Chỉ thay món đã chọn. Hãy mặc sẵn các món khác trong ảnh.'
+              : 'Bạn đang thử một phần của bộ. Kế hoạch phối đồ vẫn giữ nguyên.',
+          )}
+          <button className="link" onClick={() => previewOnly(null)}>
+            {t('Show full queue', 'Xem đủ các món')}
+          </button>
+        </p>
+      )}
       {viewed ? (
         <section className="layerReview">
           <small>
             {result && at === ids.length - 1
-              ? t('Outfit ready', 'Đã thử xong cả bộ')
+              ? partial
+                ? t('Selected preview ready', 'Đã thử các món đã chọn')
+                : t('Outfit ready', 'Đã thử xong cả bộ')
               : t('AI preview', 'Ảnh thử AI')}{' '}
             · {at + 1}/{ids.length}
           </small>
@@ -439,6 +616,29 @@ export function Try({
                 </button>
               ))}
             </div>
+            <div className="qualityChecks">
+              {[
+                ['identity', 'Same person', 'Đúng người'],
+                ['color', 'Garment color', 'Màu sản phẩm'],
+                ['shape', 'Cut and silhouette', 'Phom dáng'],
+                ...(at > 0 ? [['previous', 'Prior layers preserved', 'Giữ đúng các món trước']] : []),
+              ].map(([field, en, vi]) => (
+                <label key={field}>
+                  {t(en, vi)}
+                  <select
+                    value={viewed.ratings?.[field] || ''}
+                    onChange={(e) => {
+                      viewed.ratings = { ...viewed.ratings, [field]: e.target.value }
+                      refresh()
+                    }}
+                  >
+                    <option value="">{t('Unrated', 'Chưa chấm')}</option>
+                    <option value="pass">{t('Looks right', 'Đúng')}</option>
+                    <option value="issue">{t('Visible issue', 'Có lỗi')}</option>
+                  </select>
+                </label>
+              ))}
+            </div>
             <a
               className="link"
               download="nep-preview.json"
@@ -457,7 +657,9 @@ export function Try({
           >
             <Download />
             {result && at === ids.length - 1
-              ? t('Download outfit', 'Tải ảnh cả bộ')
+              ? partial
+                ? t('Download selected preview', 'Tải ảnh đã chọn')
+                : t('Download outfit', 'Tải ảnh cả bộ')
               : t('Save this step', 'Tải ảnh bước này')}
           </a>
         </section>
@@ -545,7 +747,7 @@ export function Try({
           )
         })}
       </div>
-      {!busy && !shopping && (
+      {!busy && !shopping && !partial && (
         <details className="accessories">
           <summary>{t('Add an accessory · Experimental', 'Thêm phụ kiện · Thử nghiệm')}</summary>
           <p>
@@ -586,6 +788,17 @@ export function Try({
       </p>
       {!result && !recovering && (
         <>
+          {!busy && limit > 1 && (
+            <button
+              type="button"
+              className="chip reviewEach"
+              aria-pressed={checkEach}
+              onClick={() => toggleCheck(!checkEach)}
+            >
+              {checkEach && <Check />}
+              {t('Review each step before continuing', 'Duyệt ảnh sau từng bước')}
+            </button>
+          )}
           <label className="consent">
             <input
               type="checkbox"
@@ -613,8 +826,12 @@ export function Try({
             <>
               <p className="muted">
                 {t(
-                  'One confirmation runs the remaining pieces in order. Keep this tab open.',
-                  'Xác nhận một lần để thử lần lượt các món còn lại. Giữ thẻ này mở.',
+                  checkEach
+                    ? 'Approve each new image before the next submission.'
+                    : 'One confirmation runs the remaining pieces in order. Keep this tab open.',
+                  checkEach
+                    ? 'Duyệt từng ảnh trước khi gửi bước tiếp theo.'
+                    : 'Xác nhận một lần để thử lần lượt các món còn lại. Giữ thẻ này mở.',
                 )}
               </p>
               <button className="primary wide" disabled={!canRun} onClick={run}>
@@ -624,7 +841,9 @@ export function Try({
                     ? t('Continue outfit', 'Thử tiếp')
                     : ids.length === 1
                       ? t('Try this item', 'Thử món này')
-                      : t('Try full outfit', 'Thử cả bộ')}{' '}
+                      : partial
+                        ? t('Try selected pieces', 'Thử các món đã chọn')
+                        : t('Try full outfit', 'Thử cả bộ')}{' '}
                 · {limit} {t(limit === 1 ? 'credit' : 'credits', 'lượt')}
               </button>
             </>
@@ -645,6 +864,14 @@ export function Try({
         </button>
       )}
       {photo && (
+        <p className="muted">
+          {t(
+            'Deleting or replacing your photo unlinks pending results in every Nếp tab in this browser. Save finished images first.',
+            'Xóa hoặc thay ảnh sẽ gỡ liên kết kết quả đang chờ ở mọi thẻ Nếp trên trình duyệt này. Hãy lưu ảnh đã xong trước.',
+          )}
+        </p>
+      )}
+      {photo && (
         <button
           disabled={busy}
           className="link danger"
@@ -655,6 +882,7 @@ export function Try({
             setConsent(false)
             setPaused(false)
             error('')
+            document.querySelector('dialog .content')?.scrollTo(0, 0)
             erase()
           }}
         >

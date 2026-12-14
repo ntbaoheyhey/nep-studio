@@ -4,11 +4,11 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 [Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Wardrobe pairing](docs/SHOP.md) · [Open Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
-[Current 26s walkthrough · Vietnamese, simulated camera](docs/wardrobe-navigation.mp4) · [Earlier 2m 38s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
+[Current 26s walkthrough · Vietnamese, simulated camera](docs/wardrobe-navigation.mp4) · [English walkthrough · 2m 08s](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
 
 ![Nếp on mobile, with shopping, styling, a simulated camera and two wardrobe choices](docs/screenshots/shop/navigation.jpg)
 
-[Current release checks](docs/review/navigation.md) · [Independent software evaluation](docs/EVALUATION.md) · [Offline pilot audit](docs/PILOT-AUDIT.md)
+[Current release checks](docs/FIELD.md) · [Independent software evaluation](docs/EVALUATION.md) · [Offline pilot audit](docs/PILOT-AUDIT.md)
 
 ## Try without credits
 
@@ -37,7 +37,7 @@ Run each migration once on a fresh checkout. Use npm start after building to use
 
 ## API and data flow
 
-The Vinext Worker exposes /api/mode, /api/start, /api/poll, /api/erase and /api/brand. Set CLOTHSY_API_KEY only in server secrets, PUBLIC_LAYERS to your total public start allowance, JUDGE_CODE and RESERVED_LAYERS separately. Leave undefined to disable live calls. Tests use mock providers. The browser normalizes a consenting adult’s portrait to JPEG, drops camera metadata and requests one layer at a time. A server-validated catalogue id supplies the primary garment URL and English title. A finished image becomes the next person input, starting with bottoms. Try-on results illustrate appearance. The chart matcher handles size independently.
+The Vinext Worker exposes /api/mode, /api/start, /api/poll, /api/erase and /api/brand. Set CLOTHSY_API_KEY only in server secrets, PUBLIC_LAYERS to your total public start allowance, JUDGE_CODE and RESERVED_LAYERS separately. Leave undefined to disable live calls. Tests use mock providers. The additional /api/release action frees unused holds on interrupted runs. The browser normalizes a consenting adult’s portrait to JPEG, drops camera metadata and requests one layer at a time. A server-validated catalogue id supplies the primary garment URL and English title. A finished image becomes the next person input, starting with bottoms. Try-on results illustrate appearance. The chart matcher handles size independently.
 
 D1 caps starts globally, per session and by pool. A stable digest of session, input bytes and SKU/title prevents duplicate starts. Retrying an uncertain call keeps the same idempotency key. The tab holds original result blobs and shares matching prefixes across changes. Download outfit saves the unmodified result with its AI label. No photo storage in the app database. Local deletion drops the tab’s copies and invalidates upstream job references. Uploaded files may remain at Clothsy for 35 days, with separate review copies for up to 90 days under [its API terms](https://clothsyai.fabricvton.com/tos). Use only your own adult photo with consent.
 
@@ -64,4 +64,4 @@ The Worker downloads the completed bytes with manual redirect handling. It rejec
 
 ## Interrupted previews
 
-If a step was accepted and the network drops, keep the same tab open. Reopen the same combination and choose **Retrieve result**. The in-memory handle only polls the existing job, even when there are no starts left. It is lost on reload, closing the tab or clearing the associated images. A subsequent new run requires confirmation. Availability is checked against both the public pool and the visitor's session before submission. Concurrent requests can still change availability.
+If a step was accepted and the network drops, keep the same tab open. Reopen the same combination and choose **Retrieve result**. The in-memory handle only polls the existing job, even when there are no starts left. It is lost on reload, closing the tab or clearing the associated images. A subsequent new run requires confirmation. Availability is checked against both the public pool and the visitor's session before submission. The estimate can change until the server reserves the remaining run. Optional review checkpoints hold the next submission. Deleting or replacing the photo unlinks active results across this browser session.

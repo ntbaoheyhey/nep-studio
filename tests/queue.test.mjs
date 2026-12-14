@@ -124,7 +124,7 @@ test('additional accessories are self-supplied files with fixed titles, separate
         bind() {
           return {
             async first() {
-              return { state: 'new' }
+              return { state: 'uploading' }
             },
             async run() {
               return { meta: { changes: 1 } }
@@ -204,4 +204,33 @@ test('A terminal poll error removes the in-tab recovery handle', async () => {
     /EXPIRED/,
   )
   assert.equal(slots.size, 0)
+})
+test('Lost start and retries at the client only poll by saved position on reopen', async () => {
+  const pending = new Map(),
+    stages = []
+  const position = { run: crypto.randomUUID(), index: 1, count: 2 }
+  const send = async (path, body, headers) => {
+    assert.deepEqual(JSON.parse(headers['x-chain']), position)
+    stages.push(path)
+    if (path === 'start') throw Error('response lost')
+    assert.equal(body, null)
+    return new Response('top', { headers: { 'content-type': 'image/jpeg' } })
+  }
+  const args = [
+    pending,
+    'b1-t1',
+    image('input'),
+    't1',
+    '',
+    controller(),
+    noop,
+    null,
+    send,
+    async () => {},
+  ]
+  await assert.rejects(trackedLayer(...args, position), /NETWORK/)
+  assert.deepEqual(pending.get('b1-t1'), position)
+  assert.equal(await (await trackedLayer(...args)).text(), 'top')
+  assert.deepEqual(stages, ['start', 'start', 'start', 'poll'])
+  assert.equal(pending.size, 0)
 })

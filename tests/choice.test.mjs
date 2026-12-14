@@ -84,3 +84,19 @@ test('count unique cached prefixes, drop private fields from local timing receip
   const x = excluding(featured, { ...q, pins: ['b1'] }, 'o1', cache)
   assert.equal(x.kept, 1)
 })
+test('A quality receipt strips personal and accessory hashes, free text and unknown ratings', () => {
+  const privateKey = 'my_jeans_abcdef'
+  const extra = 'bag_xyz123'
+  const data = previewReport([privateKey, 't1', extra], {
+    [privateKey]: { ms: 20, ratings: { identity: 'pass', notes: 'private', color: 'anything' } },
+    [privateKey + '-t1']: { ms: 30, ratings: { previous: 'issue' } },
+    [privateKey + '-t1-' + extra]: { ms: 40 },
+  })
+  assert.deepEqual(
+    data.layers.map((x) => x.sku),
+    ['personal', 't1', 'accessory'],
+  )
+  assert.equal(data.layers[1].ratings.previous, 'issue')
+  assert.equal(data.layers[0].ratings.color, 'unrated')
+  assert.doesNotMatch(JSON.stringify(data), /abcdef|xyz123|notes|private|anything/)
+})

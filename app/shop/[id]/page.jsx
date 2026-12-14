@@ -1,3 +1,4 @@
+import { availableUnits } from '../../../lib/stock.mjs'
 import { byId } from '../../../lib/catalog.mjs'
 
 export default async function Product({ params, searchParams }) {
@@ -6,6 +7,7 @@ export default async function Product({ params, searchParams }) {
   const p = byId[id]
   const vi = query.lang === 'vi'
   const t = (en, vn) => (vi ? vn : en)
+  const qty = typeof query.qty === 'string' && /^[1-9]$/.test(query.qty) ? Number(query.qty) : 1
   const fromShop = query.from === 'shop'
   const size = p?.chart?.find((row) => row.label === query.size)?.label
   return (
@@ -24,10 +26,25 @@ export default async function Product({ params, searchParams }) {
           <div className="labelDetails">
             <small>{p.brand}</small>
             <h1>{t(p.en, p.vi)}</h1>
+            {size && qty > availableUnits(p, size) && (
+              <p className="warning" role="alert">
+                {t(
+                  'Selected quantity unavailable. Return to choose another size or quantity.',
+                  'Số lượng đã chọn không đủ. Quay lại để đổi cỡ hoặc số lượng.',
+                )}
+              </p>
+            )}
             <div className="labelVariant">
-              <b>{p.price.toLocaleString('vi-VN')} ₫</b>
-              <span>{size ? t('Size ', 'Cỡ ') + size : t('Size not selected', 'Chưa chọn cỡ')}</span>
+              <b>{(p.price * qty).toLocaleString('vi-VN')} ₫</b>
+              <span>
+                {size
+                  ? t('Size ', 'Cỡ ') + size
+                  : t('Browse only · choose size in Nếp', 'Xem mẫu · chọn cỡ tại Nếp')}
+              </span>
             </div>
+            <p className="quantity">
+              {t('Quantity', 'Số lượng')} · {qty} × {p.price.toLocaleString('vi-VN')} ₫
+            </p>
             <p>
               {t(
                 'Fictional label storefront. This demo accepts no orders or payments.',

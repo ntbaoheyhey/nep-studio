@@ -8,6 +8,7 @@ import {
   typeGarment,
   wardrobeTypes,
   addLine,
+  replaceVariant,
   sampleSwatch,
   colorNote,
   validPair,
@@ -151,4 +152,12 @@ test('Server accepts only approved layer slots. Retry is free, different file in
   assert.match(calls[1].garmentImageUrl, /t1.jpg$/)
   assert.equal(count, 3)
   sqlite.close()
+})
+test('Correcting an existing size changes the original line, preserves units and merges only within stock', () => {
+  const first = { sku: 't1', size: 'XS', qty: 2 },
+    other = { sku: 't1', size: 'M', qty: 1 }
+  assert.deepEqual(replaceVariant([first], first, 'S', 9), [{ sku: 't1', size: 'S', qty: 2 }])
+  assert.deepEqual(replaceVariant([first, other], first, 'M', 3), [{ sku: 't1', size: 'M', qty: 3 }])
+  assert.deepEqual(replaceVariant([first, other], first, 'M', 2), [first, other])
+  assert.deepEqual(replaceVariant([first], first, 'S', 0), [first])
 })

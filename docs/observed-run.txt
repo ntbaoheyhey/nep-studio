@@ -1,0 +1,15 @@
+Nếp · Clothsy Cloud integration observation, 13 December 2026
+Selected non-identifying lines from the recorded run. The initial trouser render
+was reused. Inputs and personal outputs are withheld. Times are per step, not a
+cold end-to-end benchmark. The label and image dimensions do not assess likeness.
+
+step 1 cached
+t1 start 200 application/json
+t1 poll 200 image/jpeg
+output 1000 1500 82629 bytes AI label true
+step 2 24078ms
+o1 start 200 application/json
+o1 poll 200 image/jpeg
+output 1000 1500 94447 bytes AI label true
+step 3 23116ms
+Completed 2 new steps 6 polls

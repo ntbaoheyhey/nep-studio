@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "summary": {
+    "cases": 1600,
+    "greedyFeasible": 811,
+    "jointFeasible": 1272,
+    "greedyTraps": 461,
+    "cheaperAtEqualConstraints": 39,
+    "sameCost": 772
+  },
+  "example": {
+    "query": {
+      "first": "work",
+      "second": "dinner",
+      "owned": [
+        "t1"
+      ],
+      "body": {},
+      "budget": 1200000
+    },
+    "baseline": {
+      "a": [
+        "b2",
+        "t1"
+      ],
+      "b": [
+        "b2",
+        "t4"
+      ],
+      "price": 900000
+    },
+    "chosen": {
+      "a": [
+        "b2",
+        "t3"
+      ],
+      "b": [
+        "b2",
+        "t1"
+      ],
+      "price": 725000
+    },
+    "saving": 175000
+  }
+}

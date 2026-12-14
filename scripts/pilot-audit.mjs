@@ -34,7 +34,14 @@ function validBasket(r) {
   if (!r.plan) return false
   const { a, b, sizes, owned, budget, pins, first, second } = r.plan
   const held = new Set(r.retained)
-  const ids = unique(a, b)
+  if (
+    first === second ||
+    !Array.isArray(pins) ||
+    !Array.isArray(owned) ||
+    !sizes ||
+    typeof sizes !== 'object'
+  )
+    return false
   if (
     !Array.isArray(a) ||
     !Array.isArray(b) ||
@@ -44,6 +51,7 @@ function validBasket(r) {
     !pins.every((id) => a.includes(id))
   )
     return false
+  const ids = unique(a, b)
   for (const [items, oc] of [
     [a, first],
     [b, second],
@@ -89,6 +97,7 @@ export function audit(rows, enrollment, seed, layerUsd) {
     requireValue(
       Number.isFinite(r.enrolled) &&
         r.enrolled > 0 &&
+        Number.isFinite(r.exposed) &&
         r.exposed > r.enrolled &&
         Number.isFinite(r.closed) &&
         r.closed > r.exposed &&
@@ -105,6 +114,7 @@ export function audit(rows, enrollment, seed, layerUsd) {
       'Invalid observation',
     )
     groups[r.arm].push({
+      merchantMargin: r.marginBeforeInferenceUSD,
       margin: r.marginBeforeInferenceUSD - r.layers * layerUsd,
       success: +validBasket(r),
       trigger: r.trigger,
@@ -117,6 +127,7 @@ export function audit(rows, enrollment, seed, layerUsd) {
     n: x.length,
     firstRecoverable: triggered(x).length,
     validRetainedRate: mean(x.map((o) => o.success)),
+    merchantBeforeFee: mean(x.map((o) => o.merchantMargin)),
     afterInference: mean(x.map((o) => o.margin)),
     capRate: mean(x.map((o) => o.cap)),
   })
@@ -129,6 +140,7 @@ export function audit(rows, enrollment, seed, layerUsd) {
     noSolutionRate: all.filter((o) => o.trigger === 'unrecoverable').length / all.length,
     control: summary(groups.control),
     rescue: summary(groups.rescue),
+    ittMerchantBeforeFeeUSD: compare((x) => x, 'merchantMargin'),
     ittAfterInferenceUSD: compare((x) => x, 'margin'),
     ittRetention: compare((x) => x, 'success'),
     firstTriggerRetention: compare(triggered, 'success'),

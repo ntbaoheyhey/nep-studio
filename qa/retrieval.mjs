@@ -23,7 +23,7 @@ try {
   await p.route('**/api/**', (r) => {
     const path = new URL(r.request().url()).pathname
     if (path === '/api/mode') return r.fulfill({ json: { live: true, available, sessionRemaining } })
-    if (path === '/api/erase') return r.fulfill({ json: { erased: true } })
+    if (path === '/api/erase' || path === '/api/release') return r.fulfill({ json: { erased: true } })
     if (path === '/api/start') {
       trace.push('start ' + r.request().headers()['x-item'])
       available--

@@ -1,0 +1,152 @@
+// Offline only. No customer identifiers, contact information or photographs.
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { audit } from './pilot-audit.mjs'
+import { byId, catalog } from '../lib/catalog.mjs'
+function requireRow(ok, why) {
+  if (!ok) throw Error(why)
+}
+const cents = (n) => Number.isSafeInteger(n) && n >= 0
+const key = (sku, size) => sku + '/' + size
+const sum = (rows, f) => rows.reduce((s, row) => s + f(row), 0)
+const ids = (xs) => new Set(xs)
+const string = (x) => typeof x === 'string' && x.length > 0
+export function reconcile(data) {
+  const {
+    roster,
+    seed,
+    enrollment,
+    orders,
+    stock,
+    usage,
+    totals,
+    layerCents,
+    feeCents,
+    returnWindowMs,
+  } = data
+  requireRow([stock, roster, orders, usage].every(Array.isArray) && stock.length, 'Missing ledger')
+  requireRow(
+    cents(layerCents) && cents(feeCents) && cents(returnWindowMs) && returnWindowMs > 0,
+    'Invalid pilot terms',
+  )
+  const times = new Map(roster.map((row) => [row.token, row]))
+  requireRow(
+    cents(data.serviceCents) && cents(data.includedLayers),
+    'Specify included layers and service cost',
+  )
+  const tokens = ids(roster.map((x) => x.token))
+  requireRow(tokens.size === enrollment && roster.length === enrollment, 'Reconcile enrollment')
+  requireRow(
+    orders.length === totals.lines && usage.length === totals.steps,
+    'Missing order or inference rows',
+  )
+  const skus = new Map()
+  for (const item of stock) {
+    const k = key(item.sku, item.size)
+    requireRow(
+      !skus.has(k) &&
+        byId[item.sku]?.chart.some((r) => r.label === item.size) &&
+        byId[item.sku]?.price === item.priceVnd &&
+        item.approved === true &&
+        cents(item.units) &&
+        byId[item.sku].chart.find((r) => r.label === item.size)?.units === item.units,
+      'Stock snapshot differs from catalogue',
+    )
+    skus.set(k, item.units)
+  }
+  requireRow(skus.size === sum(catalog, (p) => p.chart.length), 'Incomplete frozen inventory')
+  const seen = new Set(),
+    ledger = new Map(roster.map((row) => [row.token, { margin: 0, layers: 0, retained: new Set() }]))
+  for (const row of orders) {
+    const {
+      token,
+      line,
+      sku,
+      size,
+      saleCents,
+      refundCents,
+      costCents,
+      shippingCents,
+      returnCostCents,
+      returned,
+    } = row
+    const person = ledger.get(token),
+      k = key(sku, size)
+    requireRow(person && string(line) && !seen.has(line), 'Missing shopper or duplicate order line')
+    requireRow(
+      [saleCents, refundCents, costCents, shippingCents, returnCostCents].every(cents) &&
+        refundCents <= saleCents &&
+        typeof returned === 'boolean',
+      'Invalid units or refund',
+    )
+    requireRow(skus.get(k) > 0, 'Missing or oversold SKU/size')
+    const buyer = times.get(token)
+    requireRow(
+      Number.isFinite(row.purchasedAt) &&
+        row.purchasedAt >= buyer.exposed &&
+        Number.isFinite(row.deliveredAt) &&
+        row.deliveredAt >= row.purchasedAt &&
+        buyer.closed >= row.deliveredAt + returnWindowMs,
+      'Unobserved purchase or return window still open',
+    )
+    seen.add(line)
+    skus.set(k, skus.get(k) - 1)
+    person.margin += saleCents - refundCents - costCents - shippingCents - returnCostCents
+    if (!returned) person.retained.add(k)
+  }
+  requireRow(
+    sum(orders, (x) => x.saleCents) === totals.salesCents &&
+      sum(orders, (x) => x.refundCents) === totals.refundsCents &&
+      orders.filter((x) => x.returned).length === totals.returns,
+    'Reconcile store totals',
+  )
+  const jobs = new Set()
+  for (const { token, step, billed } of usage) {
+    requireRow(
+      tokens.has(token) && string(step) && !jobs.has(step) && typeof billed === 'boolean',
+      'Unmatched or duplicate inference step',
+    )
+    jobs.add(step)
+    if (billed) ledger.get(token).layers++
+  }
+  const billed = sum([...ledger.values()], (x) => x.layers)
+  requireRow(billed === totals.billed, 'Reconcile provider invoice')
+  const rows = roster.map((row) => {
+    const l = ledger.get(row.token)
+    requireRow(row.closed - row.exposed >= returnWindowMs, 'Open return window')
+    // Always derive these from the two ledgers, including zero-purchase assignments.
+    return {
+      ...row,
+      layers: l.layers,
+      marginBeforeInferenceUSD: l.margin / 100,
+      retained: [...l.retained],
+    }
+  })
+  const results = audit(rows, enrollment, seed, layerCents / 100)
+  const feeUSDPerEligible = feeCents / 100 / enrollment
+  // Merchant pays a bundled fee. Only the vendor pays the included rendering cost.
+  requireRow(billed <= data.includedLayers, 'Included layer cap exceeded')
+  const vendorContributionUSD = (feeCents - data.serviceCents - billed * layerCents) / 100
+  const interval = results.ittMerchantBeforeFeeUSD.interval
+  const commercialSignal = !interval
+    ? 'insufficient data'
+    : interval[0] > feeUSDPerEligible
+      ? 'above cost'
+      : interval[1] < feeUSDPerEligible
+        ? 'below cost'
+        : 'inconclusive'
+  return {
+    enrollment,
+    billed,
+    orders: orders.length,
+    returns: totals.returns,
+    feeUSDPerEligible,
+    merchantDeltaNetOfFeeUSD: results.ittMerchantBeforeFeeUSD.delta - feeUSDPerEligible,
+    vendorContributionUSD,
+    commercialSignal,
+    results,
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(JSON.stringify(reconcile(JSON.parse(readFileSync(process.argv[2], 'utf8'))), null, 2))
+}
