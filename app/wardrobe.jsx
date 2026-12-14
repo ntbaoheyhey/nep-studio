@@ -68,26 +68,76 @@ function note(t, p, group) {
     ),
   }[k]
 }
+function DressRules({ pieces, checks, blocked, setBlocked, t }) {
+  return (
+    <details className="suitability">
+      <summary>{t('Check the dress code', 'Kiểm tra yêu cầu trang phục')}</summary>
+      <p>
+        {t(
+          'Check when you can’t wear each piece. Swapping occasions keeps these choices.',
+          'Chọn dịp cần tránh cho từng món. Đổi lịch vẫn giữ lựa chọn của bạn.',
+        )}
+      </p>
+      {pieces.map((item) => (
+        <fieldset key={item.id} className="dressRules">
+          <legend>
+            {t('Avoid ', 'Tránh mặc ') + t(item.en, item.vi).toLowerCase() + t(' for', ' khi')}
+          </legend>
+          {checks
+            .filter((x) => x.piece.id === item.id)
+            .map((x) => (
+              <label className="consent" key={x.key}>
+                <input
+                  type="checkbox"
+                  checked={!!blocked[x.key]}
+                  onChange={(e) => {
+                    const checked = e.target.checked
+                    setBlocked((old) => ({ ...old, [x.key]: checked }))
+                  }}
+                />
+                {t(...occasions[x.occasion])}
+              </label>
+            ))}
+        </fieldset>
+      ))}
+    </details>
+  )
+}
 // A second outfit can use the identical first two rendered layers.
 function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
   const { first, second, day, night, blocked, setBlocked, checks, conflicts, layer, base } = schedule
   const { coatFirst, wearFirst } = schedule
   if (!schedule.active)
-    return conflicts.length > 0 ? (
-      <div className="warning" role="alert">
-        {conflicts.map((x) => (
-          <button
-            key={x.key}
-            className="chip"
-            onClick={() => setBlocked((old) => ({ ...old, [x.key]: false }))}
+    return (
+      <section className="wardrobeDay soloDay">
+        <label>
+          {t('Occasion', 'Dịp mặc')}
+          <select
+            value={first}
+            onChange={(e) => {
+              const next = e.target.value
+              if (next === second) night(first)
+              day(next)
+            }}
           >
-            {t('Remove restriction', 'Bỏ hạn chế')} · {t(x.piece.en, x.piece.vi)} ·{' '}
-            {t(...occasions[x.occasion])}
-            <X />
-          </button>
-        ))}
-      </div>
-    ) : null
+            {p.occasions.map((oc) => (
+              <option key={oc} value={oc}>
+                {t(...occasions[oc])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <DressRules pieces={items} {...{ checks, blocked, setBlocked, t }} />
+        {conflicts.length > 0 && (
+          <p role="alert" className="warning">
+            {t(
+              'This pairing conflicts with your dress code for ',
+              'Bộ này chưa hợp yêu cầu trang phục khi ',
+            ) + t(...occasions[first]).toLowerCase()}
+          </p>
+        )}
+      </section>
+    )
   const queue = makeQueue([p, ...alternatives])
   const { remaining } = progressOf(queue, cache)
   return (
@@ -160,37 +210,7 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
           'Chọn hai dịp. Chỉ món của cửa hàng có gợi ý dịp mặc.',
         )}
       </p>
-      <details className="suitability">
-        <summary>{t('Check the dress code', 'Kiểm tra yêu cầu trang phục')}</summary>
-        <p>
-          {t(
-            'Check when you can’t wear each piece. Swapping occasions keeps these choices.',
-            'Chọn dịp cần tránh cho từng món. Đổi lịch vẫn giữ lựa chọn của bạn.',
-          )}
-        </p>
-        {[base[0], layer].map((item) => (
-          <fieldset key={item.id} className="dressRules">
-            <legend>
-              {t('Avoid ', 'Tránh mặc ') + t(item.en, item.vi).toLowerCase() + t(' for', ' khi')}
-            </legend>
-            {checks
-              .filter((x) => x.piece.id === item.id)
-              .map((x) => (
-                <label className="consent" key={x.key}>
-                  <input
-                    type="checkbox"
-                    checked={!!blocked[x.key]}
-                    onChange={(e) => {
-                      const checked = e.target.checked
-                      setBlocked((old) => ({ ...old, [x.key]: checked }))
-                    }}
-                  />
-                  {t(...occasions[x.occasion])}
-                </label>
-              ))}
-          </fieldset>
-        ))}
-      </details>
+      <DressRules pieces={[base[0], layer]} {...{ checks, blocked, setBlocked, t }} />
       {conflicts.length > 0 && (
         <div className="warning" role="alert">
           <b>{t('Dress code conflict', 'Không hợp yêu cầu trang phục')}</b>
@@ -521,7 +541,8 @@ export function Wardrobe({
   const [coatFirst, wearFirst] = useState(false)
   const [first, day] = useState(p.occasions[0])
   const [second, night] = useState(p.occasions[1])
-  const launched = useRef(false)
+  const launched = useRef(false),
+    userPicked = useRef(false)
   const [picture, snapshot] = useState(false),
     [ready, setReady] = useState(false),
     [processing, prepare] = useState(false),
@@ -552,10 +573,11 @@ export function Wardrobe({
   const conflicts = checks.filter(
     (x) =>
       blocked[x.key] &&
-      (!active ||
-        (x.piece === layer
+      (!active
+        ? x.occasion === first
+        : x.piece === layer
           ? x.occasion === (coatFirst ? first : second)
-          : [first, second].includes(x.occasion))),
+          : [first, second].includes(x.occasion)),
   )
   const schedule = {
     coatFirst,
@@ -615,8 +637,20 @@ export function Wardrobe({
     if (!sampleEntry || launched.current) return
     launched.current = true
     if (!owned.length) demo()
-    else if (owned.every((x) => x.sample) && validPair(p, parts)) pair(entrySet(parts))
+    else if (owned.every((x) => x.sample) && validPair(p, parts)) pair(entrySet(parts), true)
   }, [sampleEntry])
+  useEffect(() => {
+    if (
+      !sampleEntry ||
+      mode.loading ||
+      userPicked.current ||
+      owned.length !== 2 ||
+      !owned.every((x) => x.sample)
+    )
+      return
+    const wanted = entrySet(parts).map((x) => x.fingerprint)
+    if (wanted.join() !== which.join()) choose(wanted)
+  }, [sampleEntry, mode.loading, mode.live, mode.available, mode.sessionRemaining, owned])
   function entrySet(list) {
     // Let the free board show both schedules, with an affordable preview selected.
     return sampleEntry && mode.live && Math.min(mode.available, mode.sessionRemaining ?? 6) === 2
@@ -639,7 +673,7 @@ export function Wardrobe({
       if (!alive.current) return
       const list = example.map((x) => ({ ...x, thumb: URL.createObjectURL(x.file) }))
       save(list)
-      pair(entrySet(list))
+      pair(entrySet(list), true)
     } catch {
       if (alive.current) fail('SAMPLE')
     } finally {
@@ -727,7 +761,8 @@ export function Wardrobe({
     const f = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.94))
     if (alive.current) await importFiles([f])
   }
-  function pair(list) {
+  function pair(list, automatic = false) {
+    if (!automatic) userPicked.current = true
     if (!validPair(p, list)) {
       fail('SAME')
       return

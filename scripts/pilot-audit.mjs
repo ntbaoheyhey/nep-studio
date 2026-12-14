@@ -30,7 +30,7 @@ function contrast(left, right) {
   const width = 1.96 * Math.sqrt(sq(left, a) + sq(right, b))
   return { delta, interval: width > 0 ? [delta - width, delta + width] : null }
 }
-function validBasket(r) {
+function validBasket(r, available) {
   if (!r.plan) return false
   const { a, b, sizes, owned, budget, pins, first, second, nextPins = [], exclude = [] } = r.plan
   const held = new Set(r.retained)
@@ -75,13 +75,15 @@ function validBasket(r) {
     bought.length > 0 &&
     bought.every(
       (id) =>
-        byId[id].chart.some((s) => s.label === sizes[id] && s.units > 0) &&
-        held.has(id + '/' + sizes[id]),
+        byId[id].chart.some(
+          (s) =>
+            s.label === sizes[id] && (available ? available.has(id + '/' + s.label) : s.units > 0),
+        ) && held.has(id + '/' + sizes[id]),
     ) &&
     (budget === null || bought.reduce((n, id) => n + byId[id].price, 0) <= budget)
   )
 }
-export function audit(rows, enrollment, seed, layerUsd) {
+export function audit(rows, enrollment, seed, layerUsd, availability) {
   requireValue(
     Number.isInteger(enrollment) && enrollment > 0 && rows.length === enrollment,
     'Reconcile all enrolled shoppers first',
@@ -121,7 +123,7 @@ export function audit(rows, enrollment, seed, layerUsd) {
     groups[r.arm].push({
       merchantMargin: r.marginBeforeInferenceUSD,
       margin: r.marginBeforeInferenceUSD - r.layers * layerUsd,
-      success: +validBasket(r),
+      success: +validBasket(r, availability?.get(r.token)),
       trigger: r.trigger,
       cap: +r.capped,
     })

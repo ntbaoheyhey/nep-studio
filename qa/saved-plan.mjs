@@ -60,6 +60,24 @@ try {
   await click('Saved looks')
   await click('Remove saved plan', d)
   assert.equal(await d.locator('.savedPlan').count(), 0)
+  await click('Close', d)
+  await p.evaluate(() => localStorage.setItem('nep:owned', JSON.stringify(['o2'])))
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await click('Edit plan')
+  await click('No jacket', d)
+  await click('Just one occasion', d)
+  await d.getByRole('button', { name: 'Dinner', exact: true }).last().click()
+  assert.equal(
+    await d.getByRole('button', { name: 'No jacket', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await d.locator('input[type=number]').first().fill('900000')
+  assert.equal(await d.getByRole('button', { name: 'Use this plan', exact: true }).count(), 0)
+  await click('No jacket', d)
+  assert.ok(await d.getByRole('button', { name: 'Use this plan', exact: true }).isEnabled())
+  console.log(
+    'PASS no-jacket survives removing and re-adding Dinner with owned cardigan at 900000 cap',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'PASS saved day, both outfits, dinner selection, budget and exclusions after reload; missing sizes cannot be purchased',

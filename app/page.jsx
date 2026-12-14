@@ -433,7 +433,7 @@ export default function Home() {
     ) : null
   return (
     <>
-      <ReceiptRecovery t={t} erase={erase} reloadMode={load} />
+      <ReceiptRecovery t={t} erase={erase} reloadMode={load} mode={mode} />
       <Storefront
         shopBag={shopBag}
         inStudio={inStudio}

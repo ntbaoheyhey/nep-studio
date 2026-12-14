@@ -553,6 +553,7 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
     host.scrollBy(0, target.getBoundingClientRect().top - host.getBoundingClientRect().top - 12)
   }, [messages])
   const [asked, setAsked] = useState(chat && !draft.first)
+  const noJacket = !!f.noOuter || (f.layer === 'off' && (f.nextLayer === 'off' || !f.nextLayer))
   const result = plan(f)
   const [skip, skipRepair] = useState(null)
   const [measuring, setMeasuring] = useState(false)
@@ -560,12 +561,30 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
   const change = (o) =>
     setF(
       o.second === ''
-        ? { ...f, ...o, nextPins: [], nextLayer: 'auto', repeat: false }
+        ? {
+            ...f,
+            ...o,
+            noOuter: noJacket,
+            nextPins: [],
+            nextLayer: noJacket ? 'off' : 'auto',
+            repeat: false,
+          }
         : { ...f, ...o },
     )
   const ask = (s) => {
     if (!s.trim()) return
-    const parsed = parse(s, asked && !f.pins?.length && !f.nextPins?.length ? {} : f)
+    const parsed = parse(
+      s,
+      asked &&
+        !f.pins?.length &&
+        !f.nextPins?.length &&
+        !q.budget &&
+        !q.exclude?.length &&
+        !q.noOuter &&
+        !q.layer
+        ? {}
+        : f,
+    )
     const next = amendPlan(f, parsed)
     if (parsed.first) setAsked(false)
     setF(next)
@@ -602,7 +621,9 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         ? t('Budget ', 'Ngân sách ') + money(next.budget)
         : '',
       next.onlyPants ? t('No skirts', 'Không váy') : '',
-      next.layer === 'off' && next.nextLayer !== 'on' ? t('No jacket', 'Không áo khoác') : '',
+      next.noOuter || (next.layer === 'off' && next.nextLayer === 'off')
+        ? t('No jacket', 'Không áo khoác')
+        : '',
       ...(next.exclude || []).map((id) => t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi)),
     ]
       .filter(Boolean)
@@ -729,13 +750,14 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         </button>
         <button
           className="chip"
-          aria-pressed={f.layer === 'off' && f.nextLayer !== 'on'}
+          aria-pressed={noJacket}
           onClick={() =>
             change({
               pins: f.pins?.filter((id) => byId[id].category !== 'outer'),
               nextPins: f.nextPins?.filter((id) => byId[id].category !== 'outer'),
-              layer: f.layer === 'off' && f.nextLayer !== 'on' ? 'auto' : 'off',
-              nextLayer: f.layer === 'off' && f.nextLayer !== 'on' ? 'auto' : 'off',
+              noOuter: !noJacket,
+              layer: noJacket ? 'auto' : 'off',
+              nextLayer: noJacket ? 'auto' : 'off',
               blazerOnly: false,
             })
           }

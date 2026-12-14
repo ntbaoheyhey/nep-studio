@@ -130,8 +130,25 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
     } else requireRow(e.kind === 'delivery' && e.line === undefined, 'Unknown movement type')
     activity.push({ at: e.at, k, delta: e.units })
   }
+  // Record only the requested sizes available when each shopper decided.
+  // A simultaneous restock is not counted until after the decision and sale.
+  const availability = new Map()
+  for (const row of roster) {
+    if (!row.plan) continue
+    const at = row.plan.decidedAt ?? row.exposed
+    requireRow(
+      Number.isSafeInteger(at) && at >= row.exposed && at <= row.closed,
+      'Invalid plan decision time',
+    )
+    activity.push({ at, decision: row, delta: -2 })
+  }
   // A delivery must precede a sale. A tie cannot be used to rescue an oversale.
-  for (const { k, delta } of activity.sort((a, b) => a.at - b.at || a.delta - b.delta)) {
+  for (const { k, delta, decision } of activity.sort((a, b) => a.at - b.at || a.delta - b.delta)) {
+    if (decision) {
+      const requested = Object.entries(decision.plan.sizes ?? {}).map(([sku, size]) => key(sku, size))
+      availability.set(decision.token, new Set(requested.filter((x) => skus.get(x) > 0)))
+      continue
+    }
     const n = skus.get(k) + delta
     requireRow(cents(n), 'Missing or oversold SKU/size')
     skus.set(k, n)
@@ -171,7 +188,8 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
     )
     seen.add(line)
     person.margin += saleCents - refundCents - costCents - shippingCents - returnCostCents
-    if (!returned) person.retained.add(k)
+    if (!returned && row.purchasedAt >= (buyer.plan?.decidedAt ?? buyer.exposed))
+      person.retained.add(k)
   }
   requireRow(
     sum(orders, (x) => x.saleCents) === totals.salesCents &&
@@ -204,7 +222,7 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
       retained: [...l.retained],
     }
   })
-  const results = audit(rows, enrollment, seed, layerCents / 100)
+  const results = audit(rows, enrollment, seed, layerCents / 100, availability)
   const feeUSDPerEligible = feeCents / 100 / enrollment
   // Merchant pays a bundled fee. Only the vendor pays the included rendering cost.
   requireRow(billed <= data.includedLayers, 'Included layer cap exceeded')

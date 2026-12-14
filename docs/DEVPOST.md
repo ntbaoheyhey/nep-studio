@@ -41,7 +41,7 @@ Choosing the cheapest first outfit can lock the shopper into a costly second one
 
 ## Development and testing disclosure
 
-The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. One observed live check reused a completed bottom, then returned the top in 24.078 seconds and the jacket in 23.116 seconds. The private images are excluded. With optional receipt recovery, a separate browser fixture retrieved the final step at zero remaining capacity after reload. This used the actual request handler with a simulated renderer. This observation cannot establish cold latency or accuracy. The walkthrough file stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
+The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. One observed live check reused a completed bottom, then returned the top in 24.078 seconds and the jacket in 23.116 seconds. The private images are excluded. With optional receipt recovery, a separate browser fixture retrieved the final step at zero remaining capacity after reload. Another interruption after the trousers allowed only the top to run after renewed consent. These checks used the actual request handler with a simulated renderer. This observation cannot establish cold latency or accuracy. The walkthrough file stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
 
 ## Test it
 

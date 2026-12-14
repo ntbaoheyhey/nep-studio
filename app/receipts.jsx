@@ -1,18 +1,29 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { readReceipts, forgetReceipts, validReceipts } from '../lib/receipts.mjs'
-import { runLayer, post } from '../lib/try.mjs'
+import { runLayer, post, nextInput } from '../lib/try.mjs'
 import { Sheet } from './ui'
-import { errorText } from './forms'
+import { errorText, Try } from './forms'
 
 // Mounted once. A reload never sends a request or replays the unstarted suffix.
-export function ReceiptRecovery({ t, erase, reloadMode }) {
+export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
   const [rows, setRows] = useState([])
   const [at, choose] = useState(0)
   const [working, loading] = useState(false)
   const [issue, fail] = useState('')
   const [accepted, approve] = useState(false)
   const [image, show] = useState(null)
+  const [next, continueWith] = useState(null)
+  const [code, setCode] = useState('')
+  const cache = useRef({}),
+    pending = useRef(new Map())
+  const [, setTick] = useState(0)
+  const refresh = () => setTick((n) => n + 1)
+  function clearLocal() {
+    for (const item of Object.values(cache.current)) URL.revokeObjectURL(item.src)
+    cache.current = {}
+    pending.current.clear()
+  }
   const controller = useRef(null)
   const [released, markReleased] = useState({})
   const row = rows[at]
@@ -23,6 +34,9 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
     loading(false)
     approve(false)
     show(null)
+    continueWith(null)
+    setCode('')
+    clearLocal()
   }
   function dismiss() {
     reset()
@@ -30,14 +44,17 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
   }
   useEffect(() => {
     setRows(readReceipts())
-    return () => controller.current?.abort()
+    return () => {
+      controller.current?.abort()
+      clearLocal()
+    }
   }, [])
   useEffect(() => {
     if (!image) return
     return () => URL.revokeObjectURL(image.url)
   }, [image])
   useEffect(() => {
-    if (!row) return
+    if (!row || next) return
     function expire() {
       const fresh = readReceipts()
       if (fresh.length !== rows.length) {
@@ -57,7 +74,7 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
       window.removeEventListener('pageshow', expire)
       document.removeEventListener('visibilitychange', expire)
     }
-  }, [rows, row])
+  }, [rows, row, next])
   if (!row) return null
   const replay = issue === 'BILLING_UNKNOWN'
   async function cancelUnused() {
@@ -101,7 +118,7 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
     approve(false)
     fail('')
     const { run, count, index } = row
-    const chain = { run, count, index }
+    const chain = { run, count, index, ...(row.tail ? { tail: row.tail } : {}) }
     try {
       if (replay) {
         const response = await post(
@@ -117,16 +134,19 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
         const data = await response.json()
         if (!response.ok || !data.key) throw Error(data.code || 'BILLING_UNKNOWN')
       }
-      const pollOnly = (path, body, headers, signal) => {
+      let canResume = false
+      const pollOnly = async (path, body, headers, signal) => {
         if (path !== 'poll' || body) throw Error('INVALID_JOB')
-        return post('poll', null, headers, signal)
+        const r = await post('poll', null, headers, signal)
+        canResume = !!row.tail && r.ok && r.headers.get('x-nep-can-resume') === '1'
+        return r
       }
       const file = await runLayer(null, null, '', abort.signal, () => {}, pollOnly, undefined, null, {
         job: chain,
       })
       abort.signal.throwIfAborted()
       if (!validReceipts([row]).length) throw Error('EXPIRED')
-      show({ url: URL.createObjectURL(file), ext: file.type.split('/')[1] || 'jpg' })
+      show({ file, canResume, url: URL.createObjectURL(file), ext: file.type.split('/')[1] || 'jpg' })
     } catch (err) {
       if (!abort.signal.aborted) fail(err.message)
     } finally {
@@ -136,6 +156,53 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
       }
     }
   }
+  async function prepare() {
+    if (working || !image?.canResume || !validReceipts([row]).length || !released[row.run]) return
+    loading(true)
+    const abort = new AbortController()
+    controller.current = abort
+    try {
+      const file = await nextInput(image.file, 1)
+      if (!abort.signal.aborted && validReceipts([row]).length) continueWith({ file, src: image.url })
+    } catch {
+      if (!abort.signal.aborted) fail('INVALID_IMAGE')
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null
+        loading(false)
+      }
+    }
+  }
+  if (next)
+    return (
+      <Sheet
+        key={row.run}
+        title={t('Continue outfit', 'Thử tiếp bộ đồ')}
+        close={() => {
+          if (!working) dismiss()
+        }}
+        t={t}
+      >
+        <Try
+          {...{ t, mode, reloadMode, code, setCode, refresh }}
+          continuation
+          shopping
+          ids={row.tail}
+          photo={next}
+          pending={pending.current}
+          cache={cache.current}
+          busy={working}
+          setBusy={loading}
+          addons={[]}
+          setAddons={() => {}}
+          erase={() => {
+            dismiss()
+            erase()
+          }}
+          onFinish={dismiss}
+        />
+      </Sheet>
+    )
   return (
     <Sheet title={t('Recover a preview', 'Lấy lại ảnh thử')} close={dismiss} t={t}>
       <section className="resumePreview">
@@ -236,6 +303,20 @@ export function ReceiptRecovery({ t, erase, reloadMode }) {
               )}
             </>
           ))}
+        {image?.canResume &&
+          (released[row.run] ? (
+            <button className="secondary wide resumeRest" disabled={working} onClick={prepare}>
+              {t('Review remaining pieces', 'Xem các món còn lại')} · {row.tail.length}
+            </button>
+          ) : (
+            <p>
+              {t(
+                'Release unused places first to review the remaining pieces with a new confirmation.',
+                'Hủy chỗ chưa dùng trước khi xem và xác nhận lại các món còn lại.',
+              )}
+            </p>
+          ))}
+        {image && issue && <p role="alert">{errorText(t, issue)}</p>}
         <button
           className="link wide"
           onClick={() => {

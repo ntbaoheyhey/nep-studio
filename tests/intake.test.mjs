@@ -5,7 +5,12 @@ import { readFileSync } from 'node:fs'
 import { sign, generateKeyPairSync } from 'node:crypto'
 import { byId } from '../lib/catalog.mjs'
 import { handle } from '../lib/provider.mjs'
-import { digestSubmission, reviewBytes, decideSubmission } from '../scripts/merchant-decision.mjs'
+import {
+  digestSubmission,
+  reviewBytes,
+  decideSubmission,
+  sizingVersion,
+} from '../scripts/merchant-decision.mjs'
 test('Only authenticated decisions release the 40-place inbox; review produces a stock candidate, never raw supplier photos', async () => {
   const sql = new DatabaseSync(':memory:')
   sql.exec(readFileSync('drizzle/0000_jobs.sql', 'utf8'))
@@ -55,11 +60,25 @@ test('Only authenticated decisions release the 40-place inbox; review produces a
     id,
     digest: digestSubmission(row),
     decision: 'approved',
+    sizingVersion: sizingVersion(byId.t1),
     units: [9, 9, 0, 9, 9, 9, 9],
   }
   receipt.signature = sign(null, reviewBytes(receipt), privateKey).toString('base64')
   await assert.rejects(decideSubmission(DB, { ...receipt, decision: 'rejected' }, pub), /Unverified/)
   assert.equal((await upload()).status, 429)
+  const outdated = { ...receipt, sizingVersion: 'stale' }
+  outdated.signature = sign(null, reviewBytes(outdated), privateKey).toString('base64')
+  await assert.rejects(decideSubmission(DB, outdated, pub), /version mismatch/)
+  const proposal = JSON.parse(row.product)
+  proposal.chart[0].waist[1]++
+  sql.prepare('UPDATE submissions SET product=? WHERE id=?').run(JSON.stringify(proposal), id)
+  const mismatch = {
+    ...receipt,
+    digest: digestSubmission({ ...row, product: JSON.stringify(proposal) }),
+  }
+  mismatch.signature = sign(null, reviewBytes(mismatch), privateKey).toString('base64')
+  await assert.rejects(decideSubmission(DB, mismatch, pub), /version mismatch/)
+  sql.prepare('UPDATE submissions SET product=? WHERE id=?').run(row.product, id)
   const result = await decideSubmission(DB, receipt, pub)
   assert.match(result.snapshot, /"sku": "t1"/)
   assert.doesNotMatch(result.snapshot, /image|brand|jpeg|signature|https:/)

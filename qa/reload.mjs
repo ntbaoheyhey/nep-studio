@@ -38,11 +38,16 @@ const p = await ctxBrowser.newPage({
 const sid = crypto.randomUUID(),
   starts = [],
   errors = []
-let uploads = 0,
+let bottomFile = 'b1',
+  lastBody = null,
+  uploads = 0,
   topReady = false,
   polls = 0
 const renderer = async (url, opts) => {
-  if (url.endsWith('/images')) return Response.json({ id: 'test-image-' + ++uploads })
+  if (url.endsWith('/images')) {
+    lastBody = Buffer.from(await opts.body.get('file').arrayBuffer())
+    return Response.json({ id: 'test-image-' + ++uploads })
+  }
   if (url.endsWith('/tryons')) {
     const item = JSON.parse(opts.body).garmentImageUrl.split('/').pop().split('.')[0]
     starts.push(item)
@@ -56,7 +61,7 @@ const renderer = async (url, opts) => {
   if (url.startsWith('https://example.invalid/')) {
     const id = url.split('/').pop()
     if (id === 't1' && !topReady) return new Response('pending', { status: 409 })
-    return new Response(readFileSync('public/img/' + id + '.jpg'), {
+    return new Response(readFileSync('public/img/' + (id === 'b1' ? bottomFile : id) + '.jpg'), {
       headers: { 'content-type': 'image/jpeg' },
     })
   }
@@ -154,6 +159,7 @@ try {
   assert.equal(db.prepare("select count(*) n from jobs where pool='public'").get().n, 2)
   // Independent fixture. Reload after the first acceptance, before polling or sending the top.
   db.exec('DELETE FROM jobs;DELETE FROM outfit_limits;DELETE FROM usage_tick')
+  bottomFile = 'b4'
   starts.length = 0
   uploads = 0
   await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
@@ -176,6 +182,31 @@ try {
   await d.locator('a[download]').waitFor()
   assert.deepEqual(starts, ['b1'])
   assert.equal(uploads, 1)
+  const secondImage = await d
+    .locator('a[download]')
+    .evaluate(async (e) => Array.from(new Uint8Array(await (await fetch(e.href)).arrayBuffer())))
+  assert.ok(readFileSync('public/img/b4.jpg').equals(Buffer.from(secondImage)))
+  await d.locator('.resumeRest').click()
+  const consent = d.locator('.consent input')
+  await consent.waitFor()
+  assert.equal(await consent.isChecked(), false)
+  assert.equal(await d.locator('.progress .flex').count(), 1)
+  assert.match(await d.locator('.progress').innerText(), /Ribbed knit tank/)
+  assert.equal(await d.locator('button.primary.wide').last().isDisabled(), true)
+  await p.screenshot({
+    path: 'work/decisions/' + (process.env.WEBKIT ? 'wk' : 'ch') + '-suffix.jpg',
+    quality: 92,
+  })
+  await consent.check()
+  await d.locator('button.primary.wide').last().click()
+  await d.locator('a[download^=nep-clothsy]').waitFor({ timeout: 17000 })
+  assert.equal(uploads, 2)
+  assert.deepEqual(starts, ['b1', 't1'])
+  assert.ok(readFileSync('public/img/b4.jpg').equals(lastBody))
+  assert.equal(db.prepare("select count(*) n from jobs where pool='public'").get().n, 2)
+  console.log(
+    'PASS verified receipt resumes only the top using exact recovered pixels after renewed consent with one remaining credit',
+  )
   console.log(
     'PASS interrupted first step, one unstarted hold explicitly released on reload, original step still retrievable',
   )

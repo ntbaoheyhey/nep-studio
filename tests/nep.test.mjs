@@ -1076,3 +1076,88 @@ test('A red, skirt and named product prohibition never turns into an instruction
     if (/poplin/i.test(input)) assert.ok(opts.every((opt) => ![...opt.a, ...opt.b].includes('t2')))
   }
 })
+test('Two dates with dash, colon and bilingual negative follow-ups keep the correct order', async () => {
+  const { amendPlan, reversePlan } = await import('../lib/engine.mjs')
+  for (const [first, edit] of [
+    ['Office – Poplin shirt, Dinner – Ribbed knit tank', 'No skirts for dinner'],
+    ['Công sở – Sơ mi poplin, Hẹn tối – Áo dệt gân sát nách', 'Không chân váy cho hẹn tối'],
+    ['Office: Poplin shirt, Dinner: Ribbed knit tank', 'No red for dinner'],
+  ]) {
+    const q = parse(first)
+    assert.deepEqual(q.pins, ['t2'])
+    assert.deepEqual(q.nextPins, ['t1'])
+    for (const f of [q, reversePlan(q)]) {
+      const r = amendPlan(f, parse(edit, f))
+      assert.equal(r.first, f.first)
+      assert.equal(r.second, f.second)
+      const options = plan(r).options
+      if (edit.includes('red')) assert.equal(options.length, 0)
+      else
+        assert.ok(
+          options.length &&
+            options.every(
+              (o) =>
+                o.a[1] === f.pins[0] &&
+                o.b[1] === f.nextPins[0] &&
+                !byId[o.a[0]].en.includes('skirt'),
+            ),
+        )
+    }
+  }
+})
+test('Global no-jacket rule remains binding despite stale automatic side defaults and an owned cardigan', async () => {
+  const { amendPlan } = await import('../lib/engine.mjs')
+  const q = { first: 'work', second: 'dinner', owned: ['o2'], budget: 900000 }
+  assert.ok(plan(q).options.length)
+  const blocked = amendPlan(q, parse('No jacket', q))
+  assert.ok(blocked.noOuter)
+  assert.equal(plan({ ...blocked, nextLayer: 'auto' }).options.length, 0)
+  assert.equal(plan({ ...blocked, layer: 'auto', nextLayer: 'auto' }).options.length, 0)
+})
+test('Two attempts on the same SKU keep separate bytes and can only resume the authenticated catalogue sequence', async () => {
+  const env = { DB: mockDB(), CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 4 }
+  const origin = 'https://demo.example'
+  const a = { run: crypto.randomUUID(), index: 0, count: 2, tail: ['t1'] },
+    b = { ...a, run: crypto.randomUUID(), tail: ['t2'] }
+  let i = 0
+  const call = (chain, op, fixture = 'b1') =>
+    handle(
+      new Request(origin + '/api/' + op, {
+        method: 'POST',
+        headers: {
+          origin,
+          cookie: 'nep_sid=' + 'c'.repeat(36),
+          'x-consent': 'adult-rights-review90',
+          'x-nep': '1',
+          'x-chain': JSON.stringify(chain),
+          'x-item': 'b1',
+        },
+        body: op === 'start' ? fs.readFileSync('public/img/' + fixture + '.jpg') : null,
+      }),
+      env,
+      async (url) => {
+        if (url.endsWith('/images')) return Response.json({ id: 'up' + ++i })
+        if (url.endsWith('/tryons')) return Response.json({ id: 'job' + i })
+        if (url.includes('/tryons/'))
+          return Response.json({
+            status: 'success',
+            resultUrl: 'https://test.invalid/' + url.split('/').at(-1),
+          })
+        return new Response(url.split('/').at(-1), { headers: { 'content-type': 'image/jpeg' } })
+      },
+    )
+  await call(a, 'start')
+  await call(b, 'start', 'b4')
+  for (const [chain, expected] of [
+    [b, 'job2'],
+    [a, 'job1'],
+  ]) {
+    const r = await call(chain, 'poll')
+    assert.equal(await r.text(), expected)
+    assert.equal(r.headers.get('x-nep-can-resume'), '1')
+  }
+  await env.DB.prepare('UPDATE jobs SET last_poll=0').bind().run()
+  const wrong = await call({ ...a, tail: b.tail }, 'poll')
+  assert.equal(wrong.headers.has('x-nep-can-resume'), false)
+  assert.equal(i, 2)
+})

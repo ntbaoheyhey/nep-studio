@@ -13,8 +13,30 @@ export const digestSubmission = (row) =>
     .update('\n')
     .update(new Uint8Array(row.jpeg))
     .digest('hex')
+export const sizingVersion = (item) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify([
+        item.id,
+        item.brand,
+        item.category,
+        item.unit,
+        item.fit,
+        item.price,
+        item.chart.map((row) => [row.label, row.chest, row.waist, row.hips, row.length]),
+      ]),
+    )
+    .digest('hex')
 export const reviewBytes = (review) =>
-  Buffer.from(JSON.stringify([review.id, review.digest, review.decision, review.units || null]))
+  Buffer.from(
+    JSON.stringify([
+      review.id,
+      review.digest,
+      review.decision,
+      review.units || null,
+      review.sizingVersion || null,
+    ]),
+  )
 
 // Pass a private D1 binding and a reviewer public key pinned independently of the request.
 // A review only emits a proposed stock file. Production publication requires a separate release.
@@ -42,6 +64,12 @@ export async function decideSubmission(db, review, publicKey) {
     const item = catalog.find((p) => p.id === submission.id && p.brand === submission.brand)
     if (!item || item.category !== submission.category || item.price !== submission.price)
       throw Error('Manual catalogue onboarding required')
+    if (
+      !Array.isArray(submission.chart) ||
+      review.sizingVersion !== sizingVersion(item) ||
+      sizingVersion(submission) !== review.sizingVersion
+    )
+      throw Error('Reviewed sizing version mismatch')
     if (!Array.isArray(review.units) || review.units.length !== sizes.length)
       throw Error('Expected one quantity per size')
     snapshot = prepareSnapshot(

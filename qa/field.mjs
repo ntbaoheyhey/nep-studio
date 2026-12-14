@@ -122,7 +122,56 @@ async function run(available, lang, width) {
     await ctx.close()
   }
 }
+async function slowMode(manual) {
+  const ctx = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  })
+  const page = await ctx.newPage(),
+    errs = []
+  page.on('pageerror', (e) => errs.push(e.message))
+  let resume
+  const wait = new Promise((resolve) => {
+    resume = resolve
+  })
+  await ctx.route('**/api/**', async (r) => {
+    if (!r.request().url().endsWith('/api/mode')) errs.push('write')
+    await wait
+    await r.fulfill({ json: { live: true, available: 2, sessionRemaining: 6 } })
+  })
+  try {
+    page.setDefaultTimeout(7700)
+    const pendingMode = page.waitForRequest((r) => r.url().endsWith('/api/mode'), { timeout: 32000 })
+    await page.goto(site, { waitUntil: 'domcontentloaded', timeout: 32000 })
+    await pendingMode
+    await page.locator('.sampleEntry').click()
+    await page.locator('.dayColumns').waitFor()
+    if (manual) await page.locator('.pairChoices button').nth(1).click()
+    const ready = page.waitForResponse((r) => r.url().endsWith('/api/mode'))
+    resume()
+    await ready
+    await page
+      .locator('.outfitCheck > button.primary')
+      .filter({ hasText: /2 credit/ })
+      .waitFor()
+    await page
+      .locator('.pairChoices button[aria-pressed=true]')
+      .filter({ hasText: manual ? /Cardigan/ : /Jeans/ })
+      .waitFor()
+    assert.equal(await page.locator('.flatCombo img').count(), 2)
+    assert.deepEqual(errs, [])
+    console.log(
+      'PASS delayed mode resolves to two credits and ' +
+        (manual ? 'preserves manual cardigan' : 'updates untouched sample to jeans'),
+    )
+  } finally {
+    resume()
+    await ctx.close()
+  }
+}
 try {
+  await Promise.all([slowMode(false), slowMode(true)])
   for (const n of [2, 1, 0]) await Promise.all([run(n, 'vi', 320), run(n, 'en', 390)])
 } finally {
   await browser.close()

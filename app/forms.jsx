@@ -124,6 +124,7 @@ export function Try({
   personal = [],
   shopping = false,
   reviewOnly = false,
+  continuation = false,
   onFinish,
   onFreePair,
   onBag,
@@ -338,7 +339,12 @@ export function Try({
           const key = prefix(queue, index + 1)
           if (recovering && !pending.has(key)) throw Error('EXPIRED')
           const position = chain ? { ...chain, index: index - completed.length } : null
-          if (position && keepReceipt && !rememberStep(position)) warnStorage(true)
+          if (position && keepReceipt) {
+            const tail = queue.slice(index + 1)
+            if (tail.length && tail.every((id) => typeof id === 'string' && byId[id]?.id === id))
+              position.tail = tail
+            if (!rememberStep(position)) warnStorage(true)
+          }
           return trackedLayer(
             pending,
             key,
@@ -778,6 +784,16 @@ export function Try({
               : t('Save this step', 'Tải ảnh bước này')}
           </a>
         </section>
+      ) : continuation ? (
+        <div className="guidance">
+          <img src={photo.src} alt={t('Recovered preview', 'Ảnh đã lấy lại')} />
+          <p>
+            {t(
+              'Use this recovered image as the starting point. Only the steps below will be submitted.',
+              'Dùng ảnh đã lấy lại làm điểm bắt đầu. Chỉ gửi các bước bên dưới.',
+            )}
+          </p>
+        </div>
       ) : choosing && !photo ? null : (
         <>
           <div className="guidance">
@@ -929,8 +945,8 @@ export function Try({
               </button>
               <p className="muted">
                 {t(
-                  'Optional. Save step IDs in this tab only, without photos. Reopen by refreshing the page.',
-                  'Tùy chọn lưu mã bước trong thẻ này, không lưu ảnh. Tải lại trang để lấy ảnh.',
+                  'Optional. This tab saves step IDs and remaining catalogue codes for 30 minutes. No photos. Refresh to recover.',
+                  'Thẻ này có thể giữ mã bước và mã sản phẩm còn lại trong 30 phút. Không lưu ảnh. Tải lại để lấy ảnh.',
                 )}
               </p>
             </div>
@@ -1011,11 +1027,13 @@ export function Try({
           className={shopping && onBag ? 'link wide' : 'primary wide'}
           onClick={() => (shopping ? onFinish() : open('compare'))}
         >
-          {reviewOnly
-            ? t('Back to wardrobe', 'Về tủ đồ')
-            : shopping
-              ? t('Return to product', 'Về sản phẩm')
-              : t('Compare looks', 'So sánh')}
+          {continuation
+            ? t('Done', 'Hoàn tất')
+            : reviewOnly
+              ? t('Back to wardrobe', 'Về tủ đồ')
+              : shopping
+                ? t('Return to product', 'Về sản phẩm')
+                : t('Compare looks', 'So sánh')}
         </button>
       )}
       {photo && (

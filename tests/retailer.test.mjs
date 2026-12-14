@@ -161,3 +161,31 @@ test('Signed inventory supports a tenth sale only after a delivery, plus a singl
   assert.throws(() => reconcile(x, key), /Unauthenticated/)
   assert.throws(signed, /Unverified/)
 })
+test('An opening stockout counts only if replenished before the actual decision and retained in the correct size', () => {
+  const x = sample(),
+    r = x.roster[0]
+  const purchase = x.orders.find((row) => row.sku === 't1')
+  purchase.sku = 't5'
+  purchase.size = 'XS'
+  r.plan.a[1] = 't5'
+  r.plan.b[1] = 't5'
+  r.plan.sizes.t5 = 'XS'
+  r.plan.budget = null
+  delete r.plan.sizes.t1
+  x.totals.stockEvents = 1
+  x.stockEvents = [
+    { id: 'new-batch', kind: 'delivery', approved: true, sku: 't5', size: 'XS', units: 1, at: 55 },
+  ]
+  for (const [at, ok] of [
+    [50, false],
+    [55, false],
+    [56, true],
+    [101, false],
+  ]) {
+    r.plan.decidedAt = at
+    const arm = reconcile(x).results[r.arm]
+    assert.equal(arm.validRetainedRate, ok ? 1 / arm.n : 0)
+  }
+  r.plan.decidedAt = r.exposed - 1
+  assert.throws(() => reconcile(x), /decision time/)
+})
