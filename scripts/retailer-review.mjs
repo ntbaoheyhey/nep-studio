@@ -97,6 +97,9 @@ export function reconcile(data) {
   requireRow(
     sum(orders, (x) => x.saleCents) === totals.salesCents &&
       sum(orders, (x) => x.refundCents) === totals.refundsCents &&
+      sum(orders, (x) => x.costCents) === totals.merchandiseCents &&
+      sum(orders, (x) => x.shippingCents) === totals.fulfillmentCents &&
+      sum(orders, (x) => x.returnCostCents) === totals.returnsHandlingCents &&
       orders.filter((x) => x.returned).length === totals.returns,
     'Reconcile store totals',
   )

@@ -669,3 +669,55 @@ test('English do-not-include and Vietnamese named exclusions are applied before 
     assert.ok(choices.every((x) => ![...x.a, ...x.b].includes('t2')))
   }
 })
+test('Reusing identical photo and garment after erase has a distinct key without resetting allowance', async () => {
+  const env = { DB: mockDB(), CLOTHSY_API_KEY: 'test', PUBLIC_LAYERS: 2 }
+  const origin = 'https://demo.example',
+    keys = []
+  const request = (op) =>
+    handle(
+      new Request(origin + '/api/' + op, {
+        method: op === 'mode' ? 'GET' : 'POST',
+        body: op === 'start' ? fs.readFileSync('public/img/b1.jpg') : null,
+        headers: {
+          cookie: 'nep_sid=' + '1'.repeat(36),
+          origin,
+          'x-nep': '1',
+          'x-item': 't1',
+          'x-consent': 'adult-rights-review90',
+        },
+      }),
+      env,
+      async (url, opts) => {
+        if (url.endsWith('/tryons')) keys.push(opts.headers['Idempotency-Key'])
+        return Response.json({ id: 'fixture' + keys.length })
+      },
+    )
+  const first = await (await request('start')).json()
+  assert.equal((await (await request('start')).json()).key, first.key)
+  await request('erase')
+  const second = await (await request('start')).json()
+  assert.ok(second.key && second.key !== first.key)
+  assert.equal((await (await request('start')).json()).key, second.key)
+  assert.equal(new Set(keys).size, 2)
+  const mode = await (await request('mode')).json()
+  assert.equal(mode.available, 0)
+  assert.equal(mode.sessionRemaining, 4)
+})
+test('Coordinated exclusions are applied across looks and cannot activate the excluded blazer', () => {
+  for (const msg of [
+    'Dinner, exclude the poplin shirt and ribbed knit tank',
+    'Đi làm rồi ăn tối, không chọn sơ mi poplin và áo dệt gân sát nách',
+    'Office then dinner, do not include the poplin shirt or the ribbed knit tank',
+  ]) {
+    const f = parse(msg)
+    assert.deepEqual([...f.exclude].sort(), ['t1', 't2'])
+    assert.ok(!f.pins?.length)
+    const choices = plan(f).options
+    assert.ok(choices.length)
+    assert.ok(choices.every((x) => ![...x.a, ...x.b].some((id) => f.exclude.includes(id))))
+  }
+  assert.equal(parse('Dinner, exclude the evening blazer').layer, undefined)
+  const f = parse('Dinner, exclude the poplin shirt but include the ribbed knit tank')
+  assert.deepEqual(f.pins, ['t1'])
+  assert.deepEqual(f.exclude, ['t2'])
+})

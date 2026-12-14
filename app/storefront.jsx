@@ -1221,6 +1221,10 @@ export default function Storefront({
                   addons={[]}
                   setAddons={() => {}}
                   reloadMode={load}
+                  onFreePair={() => {
+                    close()
+                    if (!wardrobe) open('wardrobe/' + id)
+                  }}
                   onFinish={finish}
                   onBag={
                     size &&

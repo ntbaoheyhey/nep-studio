@@ -118,3 +118,12 @@ test('Two names for the same occasion never count as a retained transition', () 
   const d = audit(rows, rows.length, 'demo', 0.12)
   assert.equal(d[rows[0].arm].validRetainedRate, 0)
 })
+test('An owned XS-only match is eligible in repair even when store inventory is empty', () => {
+  const p = byId.t5,
+    first = p.occasions[0]
+  const row = p.chart[0]
+  const q = { first, second: '', owned: ['t5'], body: { chest: row.chest[0], waist: row.waist[0] } }
+  const look = { a: ['b1', 't5'], b: [], first, second: '' }
+  const result = recover(look, q)
+  assert.ok(!result || !result.wrong.includes('t5'))
+})

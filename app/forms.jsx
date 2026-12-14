@@ -118,6 +118,7 @@ export function Try({
   personal = [],
   shopping = false,
   onFinish,
+  onFreePair,
   onBag,
   addons,
   setAddons,
@@ -510,6 +511,11 @@ export function Try({
             {cache[ids.at(-1)]?.file ? t('Ready', 'Đã có') : t('1 credit', '1 lượt')}
           </button>
         )}
+      {!busy && !recovering && !result && shopping && onFreePair && (!mode.live || short) && (
+        <button className="secondary wide freePairRoute" onClick={onFreePair}>
+          {t('Pair for free without a portrait', 'Phối miễn phí không cần ảnh toàn thân')}
+        </button>
+      )}
       {!busy && !recovering && short && room === 0 && !shopping && (
         <button className="secondary wide" onClick={() => open('compare')}>
           {t('Compare for free', 'So sánh miễn phí')}

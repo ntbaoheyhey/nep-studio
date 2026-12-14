@@ -53,3 +53,10 @@ test('Reject a missing unsold size even when invoices and orders reconcile', () 
   data.stock.pop()
   assert.throws(() => reconcile(data), /Incomplete frozen inventory/)
 })
+test('Reconcile independent COGS, shipping and return processing cost totals', () => {
+  for (const key of ['costCents', 'shippingCents', 'returnCostCents']) {
+    const data = sample()
+    data.orders[0][key] += 10000
+    assert.throws(() => reconcile(data), /Reconcile store totals/)
+  }
+})

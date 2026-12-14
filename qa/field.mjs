@@ -39,6 +39,22 @@ async function run(available, lang, width) {
     await p.goto(site, { waitUntil: 'networkidle', timeout: 34000 })
     await p.locator('html[lang=' + lang + '] .itemGrid').waitFor()
     await snap('entry')
+    if (available === 0) {
+      await p.locator('[data-sku=t1] .quickTry').click()
+      const free = d.locator('.freePairRoute')
+      await free.waitFor()
+      assert.ok(
+        await free.evaluate(
+          (x) =>
+            x.compareDocumentPosition(x.closest('dialog').querySelector('input[type=file]')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      )
+      await free.click()
+      await p.locator('.demoWardrobe').waitFor()
+      await p.locator('nav [data-section=shop]').click()
+      await p.locator('.itemGrid').waitFor()
+    }
     const t = performance.now()
     await p.locator('[data-sku=t1] .quickPair:not(.quickTry)').click()
     await p.locator('.demoWardrobe').click()

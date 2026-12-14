@@ -12,7 +12,7 @@ function Witness({ o, q, t }) {
       <div className="witness">
         {unique(o.a, o.b).map((id) => {
           const p = byId[id],
-            fit = advise(p, q.body)
+            fit = advise(p, q.body, q.owned?.includes(id))
           return (
             <div key={id}>
               <img src={p.thumb} alt={t(p.en, p.vi)} />

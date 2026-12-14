@@ -313,7 +313,10 @@
     "steps": 4,
     "billed": 3,
     "salesCents": 12000,
-    "refundsCents": 3000
+    "refundsCents": 3000,
+    "merchandiseCents": 3600,
+    "fulfillmentCents": 800,
+    "returnsHandlingCents": 400
   },
   "includedLayers": 240,
   "serviceCents": 1500
