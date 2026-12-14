@@ -72,6 +72,7 @@ function note(t, p, group) {
 function WardrobeDay({ p, t, alternatives, items, cache, onPair }) {
   const [first, day] = useState(p.occasions[0])
   const [second, night] = useState(p.occasions[1])
+  const [unsuited, setUnsuited] = useState(false)
   if (!second || alternatives.length !== 2 || !validPair(p, alternatives) || p.category === 'outer')
     return null
   const layer = alternatives.find((x) => x.category === 'outer')
@@ -101,6 +102,7 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair }) {
                 }
                 value={key}
                 onChange={(e) => {
+                  setUnsuited(false)
                   const next = e.target.value
                   if (next === (i ? first : second)) (i ? day : night)(key)
                   ;(i ? night : day)(next)
@@ -142,6 +144,23 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair }) {
           'Bạn tự đặt tên dịp. Chỉ món ở cửa hàng có nhãn dịp. Hãy tự cân nhắc đồ riêng có phù hợp không.',
         )}
       </p>
+      <details className="suitability">
+        <summary>{t('Check the dress code', 'Kiểm tra yêu cầu trang phục')}</summary>
+        <label className="consent">
+          <input type="checkbox" checked={unsuited} onChange={(e) => setUnsuited(e.target.checked)} />
+          {t('My ', 'Món ') +
+            t(base[0].en, base[0].vi).toLowerCase() +
+            t(' won’t work for both occasions.', ' của tôi không phù hợp cho cả hai dịp.')}
+        </label>
+      </details>
+      {unsuited && (
+        <p role="alert" className="warning">
+          {t(
+            'Both looks keep that item. Replace it before relying on this plan, or choose another occasion.',
+            'Cả hai bộ đều giữ món này. Hãy đổi món hoặc chọn dịp khác trước khi dùng kế hoạch này.',
+          )}
+        </p>
+      )}
       <p>
         {remaining
           ? t(

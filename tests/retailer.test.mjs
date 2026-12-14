@@ -60,3 +60,16 @@ test('Reconcile independent COGS, shipping and return processing cost totals', (
     assert.throws(() => reconcile(data), /Reconcile store totals/)
   }
 })
+test('External Ed25519 attestation binds each order and layer to its actual assignment', async () => {
+  const { sign, generateKeyPairSync } = await import('node:crypto')
+  const { attributionBytes } = await import('../scripts/retailer-review.mjs')
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const verifier = publicKey.export({ type: 'spki', format: 'pem' })
+  const x = sample()
+  x.synthetic = false
+  assert.throws(() => reconcile(x), /Unauthenticated/)
+  x.signature = sign(null, attributionBytes(x), privateKey).toString('base64')
+  assert.equal(reconcile(x, verifier).authenticated, true)
+  x.orders[0].token = x.roster[1].token
+  assert.throws(() => reconcile(x, verifier), /Unauthenticated/)
+})

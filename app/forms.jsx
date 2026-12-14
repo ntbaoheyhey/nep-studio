@@ -36,8 +36,13 @@ export function errorText(t, code) {
     )
   if (code === 'BILLING_UNKNOWN')
     return t(
-      'The earlier submission is unconfirmed. Its credit remains reserved. Keep this tab open and contact support before starting another run.',
-      'Chưa xác nhận được lần gửi trước. Lượt đó vẫn được giữ. Hãy giữ thẻ này và liên hệ hỗ trợ trước khi thử bộ mới.',
+      'Clothsy has not confirmed this step. Its original credit is still reserved.',
+      'Clothsy chưa xác nhận bước này. Lượt ban đầu vẫn được giữ.',
+    )
+  if (code === 'REPLAY_UNAVAILABLE')
+    return t(
+      'This request needs support. Do not start another preview until its charge is confirmed.',
+      'Yêu cầu cần hỗ trợ. Hãy chờ xác minh chi phí trước khi tạo ảnh mới.',
     )
   if (code === 'SESSION')
     return t(
@@ -188,6 +193,8 @@ export function Try({
     items = queue.map((x) => (typeof x === 'string' ? byId[x] : x))
   const { completed, remaining: limit } = progressOf(queue, cache)
   const recovering = limit > 0 && pending.has(prefix(queue, completed.length + 1))
+  const [acceptReplay, approveReplay] = useState(false)
+  const reconcile = recovering && err === 'BILLING_UNKNOWN'
   const sessionFull = mode.sessionRemaining != null && mode.sessionRemaining < limit
   const short = sessionFull || (!code && mode.available < limit)
   const room = Math.max(0, Math.min(mode.sessionRemaining ?? 6, code ? 6 : mode.available))
@@ -261,7 +268,7 @@ export function Try({
     setConsent(false)
   }
   async function run() {
-    if (!canRun || ref.current) return
+    if (!canRun || ref.current || (reconcile && !acceptReplay)) return
     const abort = new AbortController()
     ref.current = abort
     stop.current = false
@@ -277,6 +284,26 @@ export function Try({
     let start = Date.now(),
       clock = setInterval(() => time(Math.floor((Date.now() - start) / 1000)), 1000)
     try {
+      if (reconcile) {
+        approveReplay(false)
+        const entry = prefix(queue, completed.length + 1)
+        const position = pending.get(entry)
+        if (!position || typeof position !== 'object') throw Error('REPLAY_UNAVAILABLE')
+        const r = await post(
+          'reconcile',
+          null,
+          {
+            'x-chain': JSON.stringify(position),
+            'x-consent': 'adult-rights-review90',
+            'x-replay': 'same-request',
+          },
+          abort.signal,
+        )
+        const data = await r.json()
+        if (!r.ok || !data.key) throw Error(data.code || 'BILLING_UNKNOWN')
+        abort.signal.throwIfAborted()
+        pending.set(entry, data.key)
+      }
       // A recovery action stops at the accepted job. Continuing new pieces requires confirmation.
       const runQueue = recovering ? queue.slice(0, completed.length + 1) : queue
       const output = await sequence(
@@ -419,7 +446,29 @@ export function Try({
           )}
         </p>
       )}
-      {!busy && recovering && (
+      {!busy && reconcile && (
+        <div className="receipt">
+          <label className="consent">
+            <input
+              type="checkbox"
+              checked={acceptReplay}
+              onChange={(e) => approveReplay(e.target.checked)}
+            />
+            {t(
+              'I authorize retrying the same step with the same uploaded images and request ID. It can use the original reserved credit if the first submission never arrived.',
+              'Tôi đồng ý gửi lại đúng bước, ảnh đã tải và mã yêu cầu cũ. Nếu yêu cầu đầu chưa đến nơi, bước này có thể dùng lượt đã giữ.',
+            )}
+          </label>
+          <button
+            className="primary wide reconcile"
+            disabled={!canRun || !acceptReplay}
+            onClick={run}
+          >
+            {t('Retry reserved step', 'Gửi lại bước đã giữ')}
+          </button>
+        </div>
+      )}
+      {!busy && recovering && !reconcile && err !== 'REPLAY_UNAVAILABLE' && (
         <div className="receipt">
           <p role="status">
             {t(

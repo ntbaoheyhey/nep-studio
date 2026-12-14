@@ -49,6 +49,12 @@ async function test(width, lang, sku) {
       )
       await group.locator('button').last().click()
       await check('shared')
+      const suitability = p.locator('.suitability')
+      await suitability.locator('summary').click()
+      await suitability.locator('input').check()
+      await p.locator('.wardrobeDay [role=alert]').waitFor()
+      await suitability.locator('input').uncheck()
+      await suitability.locator('summary').click()
       assert.equal(await p.locator('.flatCombo img').count(), 3)
       if (width === 390) {
         const report = await new AxeBuilder({ page: p })

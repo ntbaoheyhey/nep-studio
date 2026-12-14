@@ -721,3 +721,72 @@ test('Coordinated exclusions are applied across looks and cannot activate the ex
   assert.deepEqual(f.pins, ['t1'])
   assert.deepEqual(f.exclude, ['t2'])
 })
+test('Recovery after all acknowledgements are lost requires confirmation and uses one upload and one provider identity', async () => {
+  const origin = 'https://demo.example',
+    env = { DB: mockDB(), CLOTHSY_API_KEY: 'fixture', PUBLIC_LAYERS: 1 }
+  const chain = { run: crypto.randomUUID(), index: 0, count: 1 }
+  let reachable = false,
+    uploads = 0
+  const receipts = new Set(),
+    payloads = new Set()
+  const req = async (api, consent = false, session = 'd') =>
+    handle(
+      new Request(origin + '/api/' + api, {
+        method: 'POST',
+        headers: {
+          origin,
+          cookie: 'nep_sid=' + session.repeat(36),
+          'x-nep': '1',
+          'x-item': 't1',
+          'x-chain': JSON.stringify(chain),
+          ...(consent ? { 'x-consent': 'adult-rights-review90', 'x-replay': 'same-request' } : {}),
+        },
+        body: api === 'start' ? fs.readFileSync('public/img/b1.jpg') : null,
+      }),
+      env,
+      async (url, init) => {
+        if (url.endsWith('/images')) return Response.json({ id: 'asset-' + ++uploads })
+        if (url.endsWith('/tryons')) {
+          receipts.add(init.headers['Idempotency-Key'])
+          payloads.add(init.body)
+          if (!reachable) throw Error('lost response')
+          return Response.json({ id: 'same-job' })
+        }
+        if (url.endsWith('/same-job'))
+          return Response.json({ status: 'success', resultUrl: origin + '/final' })
+        return new Response('unchanged result', { headers: { 'content-type': 'image/jpeg' } })
+      },
+    )
+  for (let i = 0; i < 4; i++) assert.equal((await req('start', true)).status, 503)
+  reachable = true
+  assert.equal((await (await req('poll')).json()).code, 'BILLING_UNKNOWN')
+  assert.equal((await req('reconcile')).status, 403)
+  assert.equal((await req('reconcile', true, 'e')).status, 404)
+  assert.equal((await req('reconcile', true)).status, 200)
+  assert.equal((await req('reconcile', true)).status, 200)
+  assert.equal(await (await req('poll')).text(), 'unchanged result')
+  assert.deepEqual([uploads, payloads.size, receipts.size], [1, 1, 1])
+  await req('erase')
+  assert.equal((await req('reconcile', true)).status, 404)
+})
+test('An exact evening SKU binds to the requested second look; negative category lists exclude named products', () => {
+  for (const msg of [
+    'Office then dinner, Evening blazer only for dinner',
+    'Đi làm rồi ăn tối, blazer đen chỉ cho hẹn tối',
+  ]) {
+    const q = parse(msg)
+    assert.deepEqual(q.nextPins, ['o4'])
+    const choices = plan(q).options
+    assert.ok(choices.length && choices.every((o) => o.b[2] === 'o4' && o.a.length === 2))
+  }
+  for (const msg of ['Dinner, no skirts or the poplin shirt', 'Ăn tối, không váy và sơ mi poplin']) {
+    const q = parse(msg)
+    assert.deepEqual(q.exclude, ['t2'])
+    assert.ok(q.onlyPants)
+    const choices = plan(q).options
+    assert.ok(
+      choices.length &&
+        choices.every((o) => !o.a.includes('t2') && !byId[o.a[0]].en.includes('skirt')),
+    )
+  }
+})

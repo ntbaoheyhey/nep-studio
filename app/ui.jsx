@@ -572,9 +572,9 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
     if (!s.trim()) return
     let parsed = parse(s, asked ? {} : f),
       next = { ...f, ...parsed }
-    if (parsed.exclude || parsed.pins) {
+    if (parsed.exclude || parsed.pins || parsed.nextPins) {
       next.exclude = [...new Set([...(f.exclude || []), ...(parsed.exclude || [])])].filter(
-        (id) => !parsed.pins?.includes(id),
+        (id) => !parsed.pins?.includes(id) && !parsed.nextPins?.includes(id),
       )
       for (const key of ['pins', 'nextPins'])
         next[key] = (next[key] || []).filter((id) => !next.exclude.includes(id))
@@ -767,6 +767,16 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
             {t(...occasions[f.layer === 'on' ? f.first : f.second])} <X />
           </button>
         )}
+      {f.second &&
+        f.nextPins?.map((id) => (
+          <button
+            key={id}
+            className="chip"
+            onClick={() => change({ nextPins: f.nextPins.filter((k) => k !== id) })}
+          >
+            {t(...occasions[f.second])} · {t(byId[id].en, byId[id].vi)} <X />
+          </button>
+        ))}
       {!!f.pins?.length && (
         <div className="chips">
           {f.pins.map((id) => (

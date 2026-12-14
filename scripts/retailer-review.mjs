@@ -1,5 +1,6 @@
 // Offline only. No customer identifiers, contact information or photographs.
 import { readFileSync } from 'node:fs'
+import { createPublicKey, verify } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { audit } from './pilot-audit.mjs'
 import { byId, catalog } from '../lib/catalog.mjs'
@@ -11,7 +12,22 @@ const key = (sku, size) => sku + '/' + size
 const sum = (rows, f) => rows.reduce((s, row) => s + f(row), 0)
 const ids = (xs) => new Set(xs)
 const string = (x) => typeof x === 'string' && x.length > 0
-export function reconcile(data) {
+// Sign all fields that can affect accounting and randomization, independent of object property order.
+function ordered(value) {
+  if (Array.isArray(value)) return value.map(ordered)
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, ordered(value[k])]),
+    )
+  return value
+}
+export function attributionBytes(data) {
+  const { signature, ...snapshot } = data
+  return Buffer.from(JSON.stringify(ordered(snapshot)))
+}
+export function reconcile(data, merchantPublicKey = null) {
   const {
     roster,
     seed,
@@ -28,6 +44,19 @@ export function reconcile(data) {
   requireRow(
     cents(layerCents) && cents(feeCents) && cents(returnWindowMs) && returnWindowMs > 0,
     'Invalid pilot terms',
+  )
+  const authenticated =
+    !!merchantPublicKey &&
+    typeof data.signature === 'string' &&
+    verify(
+      null,
+      attributionBytes(data),
+      createPublicKey(merchantPublicKey),
+      Buffer.from(data.signature, 'base64'),
+    )
+  requireRow(
+    authenticated || (!merchantPublicKey && data.synthetic === true && !data.signature),
+    'Unauthenticated order attribution',
   )
   const times = new Map(roster.map((row) => [row.token, row]))
   requireRow(
@@ -131,14 +160,16 @@ export function reconcile(data) {
   requireRow(billed <= data.includedLayers, 'Included layer cap exceeded')
   const vendorContributionUSD = (feeCents - data.serviceCents - billed * layerCents) / 100
   const interval = results.ittMerchantBeforeFeeUSD.interval
-  const commercialSignal = !interval
-    ? 'insufficient data'
-    : interval[0] > feeUSDPerEligible
-      ? 'above cost'
-      : interval[1] < feeUSDPerEligible
-        ? 'below cost'
-        : 'inconclusive'
+  const commercialSignal =
+    !interval || !authenticated || data.synthetic === true
+      ? 'insufficient data'
+      : interval[0] > feeUSDPerEligible
+        ? 'above cost'
+        : interval[1] < feeUSDPerEligible
+          ? 'below cost'
+          : 'inconclusive'
   return {
+    authenticated,
     enrollment,
     billed,
     orders: orders.length,
@@ -151,5 +182,14 @@ export function reconcile(data) {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(JSON.stringify(reconcile(JSON.parse(readFileSync(process.argv[2], 'utf8'))), null, 2))
+  console.log(
+    JSON.stringify(
+      reconcile(
+        JSON.parse(readFileSync(process.argv[2], 'utf8')),
+        process.argv[3] ? readFileSync(process.argv[3]) : null,
+      ),
+      null,
+      2,
+    ),
+  )
 }
