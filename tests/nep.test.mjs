@@ -673,6 +673,7 @@ test('Reusing identical photo and garment after erase has a distinct key without
   const env = { DB: mockDB(), CLOTHSY_API_KEY: 'test', PUBLIC_LAYERS: 2 }
   const origin = 'https://demo.example',
     keys = []
+  let generation = ''
   const request = (op) =>
     handle(
       new Request(origin + '/api/' + op, {
@@ -682,6 +683,7 @@ test('Reusing identical photo and garment after erase has a distinct key without
           cookie: 'nep_sid=' + '1'.repeat(36),
           origin,
           'x-nep': '1',
+          'x-generation': generation,
           'x-item': 't1',
           'x-consent': 'adult-rights-review90',
         },
@@ -695,6 +697,8 @@ test('Reusing identical photo and garment after erase has a distinct key without
   const first = await (await request('start')).json()
   assert.equal((await (await request('start')).json()).key, first.key)
   await request('erase')
+  assert.equal((await request('start')).status, 409)
+  generation = (await (await request('mode')).json()).generation
   const second = await (await request('start')).json()
   assert.ok(second.key && second.key !== first.key)
   assert.equal((await (await request('start')).json()).key, second.key)
@@ -1443,4 +1447,98 @@ test('Two tabs: erasure during provider body transfer suppresses a late successf
   const result = await poll
   assert.equal(result.status, 410)
   assert.doesNotMatch(await result.text(), /original|tail/)
+})
+test('An erase during a slow first upload invalidates the original consent and prevents all provider calls', async () => {
+  const env = { DB: mockDB(), CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 2 }
+  const origin = 'https://demo.example'
+  let finish,
+    reading,
+    calls = 0
+  const gate = new Promise((r) => {
+    reading = r
+  })
+  const fixture = fs.readFileSync('public/img/b1.jpg')
+  const make = (op, body) =>
+    new Request(origin + '/api/' + op, {
+      method: 'POST',
+      headers: {
+        origin,
+        cookie: 'nep_sid=' + 'b'.repeat(36),
+        'x-nep': '1',
+        'x-consent': 'adult-rights-review90',
+        'x-item': 'b1',
+      },
+      body,
+    })
+  const req = make('start', fixture)
+  req.arrayBuffer = async () => {
+    reading()
+    return new Promise((r) => {
+      finish = () =>
+        r(fixture.buffer.slice(fixture.byteOffset, fixture.byteOffset + fixture.byteLength))
+    })
+  }
+  const result = handle(req, env, async () => {
+    calls++
+    return Response.json({ id: 'unexpected' })
+  })
+  await gate
+  assert.equal((await handle(make('erase'), env)).status, 200)
+  finish()
+  assert.equal((await (await result).json()).code, 'STALE_CONSENT')
+  const late = await handle(make('start', fixture), env, async () => {
+    calls++
+    return Response.json({ id: 'unexpected' })
+  })
+  assert.equal(late.status, 409)
+  assert.equal(calls, 0)
+})
+test('Bilingual conversational cardigan substitution equals the picker and keeps the dinner pin, cap and prior exclusions', async () => {
+  const { amendPlan } = await import('../lib/engine.mjs')
+  const base = parse(
+    'Office then dinner, add the Evening blazer for dinner, no skirts, no Poplin shirt, under 2m',
+  )
+  for (const message of [
+    'Use the Cropped cardigan instead',
+    'Replace the Evening blazer with the Cropped cardigan',
+    'Thay blazer đen bằng áo len khoác ngắn',
+    'Áo len khoác ngắn cho hẹn tối',
+  ]) {
+    const q = amendPlan(base, parse(message, base))
+    assert.equal(q.blazerOnly, false, message)
+    assert.deepEqual(q.nextPins, ['o2'], message)
+    assert.deepEqual(q.exclude, ['t2'])
+    assert.equal(q.budget, 2000000)
+    const opts = plan(q).options
+    assert.ok(
+      opts.length > 0 &&
+        opts.every((x) => x.b[2] === 'o2' && !x.a[2] && !x.a.includes('t2') && x.spend <= 2000000),
+    )
+  }
+})
+test('No black and no skirts applies simultaneously, persists across reversal and reload, or shows the gap', async () => {
+  const { reversePlan } = await import('../lib/engine.mjs')
+  const { snapshotPlan } = await import('../lib/saved-plan.mjs')
+  for (const msg of [
+    'Office then dinner, no skirts, no black, under 1.3m',
+    'Đi làm rồi ăn tối, không váy, không màu đen, dưới 1,3 triệu',
+  ]) {
+    const q = parse(msg)
+    assert.ok(q.avoid.includes('Black'))
+    assert.equal(q.onlyPants, true)
+    for (const f of [q, reversePlan(q)]) {
+      const r = plan(f)
+      assert.ok(r.options.length || r.error === 'budget')
+      const best = plan({ ...f, budget: 2000000 }).options
+      assert.ok(
+        best.length &&
+          best.every((x) =>
+            [...x.a, ...x.b].every(
+              (id) => byId[id].color !== 'Black' && !byId[id].en.includes('skirt'),
+            ),
+          ),
+      )
+      assert.deepEqual(snapshotPlan(best[0], f).filters.avoid, ['Black'])
+    }
+  }
 })

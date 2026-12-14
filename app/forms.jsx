@@ -10,6 +10,11 @@ import { outfitPlan } from '../lib/wardrobe.mjs'
 import { trackedLayer, nextInput, resize, post, sequence } from '../lib/try.mjs'
 import { ProductImg, Look, keyFor } from './ui'
 export function errorText(t, code) {
+  if (code === 'STALE_CONSENT')
+    return t(
+      'Images were unlinked in another tab. Review the current photo and give fresh consent before submitting.',
+      'Liên kết ảnh đã bị gỡ ở thẻ khác. Hãy kiểm tra lại ảnh và đồng ý lại trước khi gửi.',
+    )
   if (['LIMIT', 'INSUFFICIENT_CREDITS'].includes(code))
     return t(
       'Live allowance used up. You can still build, size and compare outfits.',
@@ -149,7 +154,9 @@ export function Try({
   setCode,
 }) {
   // Approval is scoped to this open set of pieces and this photo.
-  const [consent, setConsent] = useState(false)
+  const [grant, saveGrant] = useState(null)
+  const consent = grant !== null && grant === (mode.generation || '')
+  const setConsent = (value) => saveGrant(value ? mode.generation || '' : null)
   const [err, error] = useState(''),
     [step, setStep] = useState(null),
     [elapsed, time] = useState(0)
@@ -381,7 +388,13 @@ export function Try({
             signal,
             progress,
             plan ? { ...plan, step: index } : null,
-            undefined,
+            (path, body, headers, signal) =>
+              post(
+                path,
+                body,
+                path === 'start' && grant ? { ...headers, 'x-generation': grant } : headers,
+                signal,
+              ),
             undefined,
             position,
             retry && position?.index === 0 ? refund.token : null,
@@ -398,6 +411,7 @@ export function Try({
       finished = !!output
       if (!output || runQueue.length < queue.length) setPaused(true)
     } catch (e) {
+      if (e.message === 'STALE_CONSENT') setConsent(false)
       if (!abort.signal.aborted) error(e.message)
     } finally {
       ref.current = null

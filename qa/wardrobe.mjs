@@ -105,6 +105,13 @@ try {
       assert.equal(await p.locator('.shopItem').count(), 1)
       await click('Ribbed knit tank')
       await p.locator('.detailFrame').waitFor()
+      await p
+        .locator('.detailFrame img')
+        .first()
+        .evaluate(async (img) => {
+          await img.decode()
+          if (!img.naturalWidth) throw Error('Unloaded product image')
+        })
       await shot('item', true)
       status = 'item'
       await click('M')

@@ -78,6 +78,27 @@ async function check(vi, width) {
     await nav('chat')
     await chat(
       l(
+        'Office then dinner, no skirts, no black, under 1.3m',
+        'Đi làm rồi ăn tối, không váy, không màu đen, dưới 1,3 triệu',
+      ),
+    )
+    await d
+      .locator('.colorSkip')
+      .filter({ hasText: l('No black', 'Không đen') })
+      .click()
+    assert.equal(await d.locator('.colorSkip').count(), 0)
+    assert.equal(await d.locator('input[type=number]').first().inputValue(), '1300000')
+    assert.equal(
+      await d
+        .getByRole('button', { name: l('No skirts', 'Không váy'), exact: true })
+        .first()
+        .getAttribute('aria-pressed'),
+      'true',
+    )
+    await close()
+    await nav('chat')
+    await chat(
+      l(
         'Office with Everyday tee, dinner with Ribbed knit tank',
         'Công sở mặc áo thun cơ bản, hẹn tối mặc áo dệt gân sát nách',
       ),

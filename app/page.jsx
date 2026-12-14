@@ -330,6 +330,7 @@ export default function Home() {
     try {
       const response = await post('erase', null, {}, AbortSignal.timeout(12000))
       if (!response.ok || !(await response.json()).erased) throw Error('unlink')
+      await load()
       setDeletion('done')
     } catch {
       setDeletion('error')

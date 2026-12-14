@@ -581,6 +581,28 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         : answer
     host.scrollBy(0, target.getBoundingClientRect().top - host.getBoundingClientRect().top - 12)
   }, [messages])
+  const skipColour = (color) =>
+    t(
+      'No ' + color.toLowerCase(),
+      'Không ' +
+        ({
+          Black: 'đen',
+          Merlot: 'đỏ vang',
+          Poppy: 'đỏ tươi',
+          Sky: 'xanh trời',
+          Navy: 'xanh than',
+          Indigo: 'chàm',
+          Olive: 'ô liu',
+          Sage: 'xanh xám',
+          Espresso: 'nâu đậm',
+          Denim: 'xanh denim',
+          Cream: 'kem',
+          Ivory: 'kem ngà',
+          Copper: 'đồng',
+          Sand: 'be',
+          Bone: 'trắng ngà',
+        }[color] || color),
+    )
   const [asked, setAsked] = useState(chat && !draft.first)
   const noJacket = !!f.noOuter || (f.layer === 'off' && (f.nextLayer === 'off' || !f.nextLayer))
   const result = plan(f)
@@ -655,15 +677,13 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
             (id) => t(...occasions[date]) + ' · ' + t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi),
           ),
         ),
+      ...(next.avoid || []).map(skipColour),
       ...[next.first, next.second]
-        .filter((k) => k && next.avoidByOccasion?.[k]?.length)
-        .map(
-          (k) =>
-            t(...occasions[k]) +
-            ' · ' +
-            (next.avoidByOccasion[k].length > 2
-              ? t('Neutral colors', 'Màu trung tính')
-              : t('No red', 'Không màu đỏ')),
+        .filter(Boolean)
+        .flatMap((date) =>
+          (next.avoidByOccasion?.[date] || []).map(
+            (c) => t(...occasions[date]) + ' · ' + skipColour(c),
+          ),
         ),
       ...(next.exclude || []).map((id) => t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi)),
     ]
@@ -848,34 +868,32 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
           ))}
         </div>
       )}
-      {[f.first, f.second]
-        .filter((date) => date && f.avoidByOccasion?.[date]?.length)
-        .map((date) => (
-          <button
-            key={date}
-            className="chip"
-            onClick={() => change({ avoidByOccasion: { ...f.avoidByOccasion, [date]: [] } })}
-          >
-            {t(...occasions[date])} ·{' '}
-            {f.avoidByOccasion[date].length > 2
-              ? t('Neutral colors', 'Màu trung tính')
-              : t('No red', 'Không màu đỏ')}{' '}
-            <X />
-          </button>
-        ))}
-      {(f.style || f.avoid?.length > 0) && (
-        <p className="muted">
-          {f.style === 'minimal'
-            ? t('Minimal', 'Tối giản')
-            : f.style === 'formal'
-              ? t('Formal', 'Trang trọng')
-              : ''}{' '}
-          {f.avoid?.length > 0
-            ? f.avoid.length > 2
-              ? t('Neutral colors', 'Màu trung tính')
-              : t('No red', 'Không màu đỏ')
-            : ''}
-        </p>
+      {[null, f.first, f.second]
+        .filter((date) => date === null || !!date)
+        .flatMap((date) => {
+          const colors = date ? f.avoidByOccasion?.[date] : f.avoid
+          return (colors || []).map((color) => (
+            <button
+              className="chip colorSkip"
+              key={(date || 'all') + color}
+              onClick={() => {
+                const rest = colors.filter((x) => x !== color)
+                change(
+                  date
+                    ? { avoidByOccasion: { ...f.avoidByOccasion, [date]: rest } }
+                    : { avoid: rest },
+                )
+              }}
+            >
+              {date ? t(...occasions[date]) + ' · ' : ''}
+              {skipColour(color)} <X />
+            </button>
+          ))
+        })}
+      {f.style && (
+        <button className="chip" onClick={() => change({ style: '' })}>
+          {f.style === 'minimal' ? t('Minimal', 'Tối giản') : t('Formal', 'Trang trọng')} <X />
+        </button>
       )}
       {f.repeat && (
         <button className="link wide" onClick={() => change({ repeat: false })}>

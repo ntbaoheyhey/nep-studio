@@ -6,6 +6,9 @@ import { sign, generateKeyPairSync } from 'node:crypto'
 import { byId } from '../lib/catalog.mjs'
 import { handle } from '../lib/provider.mjs'
 import {
+  stockRows,
+  stockVersion,
+  mergeReviewedStock,
   digestSubmission,
   reviewBytes,
   decideSubmission,
@@ -61,6 +64,8 @@ test('Only authenticated decisions release the 40-place inbox; review produces a
     digest: digestSubmission(row),
     decision: 'approved',
     sizingVersion: sizingVersion(byId.t1),
+    sku: 't1',
+    stockVersion: stockVersion(stockRows(), 't1'),
     units: [9, 9, 0, 9, 9, 9, 9],
   }
   receipt.signature = sign(null, reviewBytes(receipt), privateKey).toString('base64')
@@ -79,10 +84,42 @@ test('Only authenticated decisions release the 40-place inbox; review produces a
   mismatch.signature = sign(null, reviewBytes(mismatch), privateKey).toString('base64')
   await assert.rejects(decideSubmission(DB, mismatch, pub), /version mismatch/)
   sql.prepare('UPDATE submissions SET product=? WHERE id=?').run(row.product, id)
-  const result = await decideSubmission(DB, receipt, pub)
+  const decision = await decideSubmission(DB, receipt, pub)
+  const result = mergeReviewedStock(stockRows(), decision.change, pub)
   assert.match(result.snapshot, /"sku": "t1"/)
   assert.doesNotMatch(result.snapshot, /image|brand|jpeg|signature|https:/)
   assert.equal((await upload()).status, 200)
   await assert.rejects(decideSubmission(DB, receipt, pub))
   sql.close()
+})
+
+test('Versioned per-SKU decisions merge without overwrites and reject a stale or modified update', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const pub = publicKey.export({ type: 'spki', format: 'pem' }),
+    rows = stockRows()
+  const update = (sku, units) => {
+    const r = {
+      id: sku,
+      digest: 'fixture',
+      sku,
+      units: Array(7).fill(units),
+      decision: 'approved',
+      sizingVersion: sizingVersion(byId[sku]),
+      stockVersion: stockVersion(rows, sku),
+    }
+    return { ...r, signature: sign(null, reviewBytes(r), privateKey).toString('base64') }
+  }
+  const a = update('t1', 15),
+    b = update('t2', 11)
+  const first = mergeReviewedStock(rows, a, pub)
+  const both = mergeReviewedStock(first.rows, b, pub)
+  assert.equal(both.baseVersion, first.nextVersion)
+  assert.equal(
+    both.nextVersion,
+    mergeReviewedStock(mergeReviewedStock(rows, b, pub).rows, a, pub).nextVersion,
+  )
+  assert.ok(both.rows.filter((r) => r.sku === 't1').every((r) => r.units === 15))
+  assert.ok(both.rows.filter((r) => r.sku === 't2').every((r) => r.units === 11))
+  assert.throws(() => mergeReviewedStock(both.rows, update('t1', 22), pub), /Stale/)
+  assert.throws(() => mergeReviewedStock(rows, { ...a, units: b.units }, pub), /Unverified/)
 })
