@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { byId } from '../lib/catalog.mjs'
-import { oneChange, unique } from '../lib/engine.mjs'
+import { combinations, oneChange, unique } from '../lib/engine.mjs'
 const requireValue = (ok, reason) => {
   if (!ok) throw Error(reason)
 }
@@ -55,21 +55,24 @@ function validBasket(r, available) {
   )
     return false
   const ids = unique(a, b)
-  for (const [items, oc] of [
-    [a, first],
-    [b, second],
+  // Run the very same eligibility rules as the shopper planner. Inventory
+  // is checked using the independent decision-time snapshot below.
+  const plan = r.plan
+  if (plan.repeat || !ids.every((id) => typeof id === 'string' && byId[id]?.id === id)) return false
+  if (
+    ['layer', 'nextLayer'].some(
+      (k) => plan[k] !== undefined && !['auto', 'on', 'off'].includes(plan[k]),
+    )
+  )
+    return false
+  for (const [items, oc, rules, required] of [
+    [a, first, plan.layer || 'auto', pins],
+    [b, second, plan.nextLayer || (plan.layer === 'off' ? 'off' : 'auto'), nextPins],
   ]) {
+    if (![2, 3].includes(items.length)) return false
+    const matching = combinations(oc, { ...plan, body: {}, owned: ids, layer: rules }, required)
     if (
-      ![2, 3].includes(items.length) ||
-      !items.every(
-        (id, i) =>
-          !r.plan.excludeByOccasion?.[oc]?.includes(id) &&
-          !r.plan.avoidByOccasion?.[oc]?.includes(byId[id]?.color) &&
-          !r.plan.avoid?.includes(byId[id]?.color) &&
-          !(r.plan.noOuter && i === 2) &&
-          byId[id]?.category === ['bottom', 'top', 'outer'][i] &&
-          byId[id].occasions.includes(oc),
-      )
+      !matching.some((x) => x.ids.length === items.length && x.ids.every((id, i) => id === items[i]))
     )
       return false
   }

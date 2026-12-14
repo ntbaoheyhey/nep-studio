@@ -1275,3 +1275,102 @@ test('Amendments to one date retain scoped colours, layers, pins, budget and the
     }
   }
 })
+test('Only-for pins cannot silently spread to both dates when a jacket already consumes the one change', async () => {
+  const { reversePlan } = await import('../lib/engine.mjs')
+  const { snapshotPlan } = await import('../lib/saved-plan.mjs')
+  for (const msg of [
+    'Office then dinner, Ribbed knit tank only for dinner, blazer only for dinner',
+    'Đi làm rồi hẹn tối, áo dệt gân sát nách chỉ cho hẹn tối, blazer chỉ cho hẹn tối',
+  ]) {
+    const q = parse(msg)
+    for (const f of [q, reversePlan(q)]) {
+      assert.equal(plan(f).error, 'twoChanges', msg)
+      const without = { ...f, layer: 'off', nextLayer: 'off', blazerOnly: false }
+      const result = plan(without)
+      assert.ok(
+        result.options.length &&
+          result.options.every(
+            (x) =>
+              !x[f.first === 'work' ? 'a' : 'b'].includes('t1') &&
+              x[f.first === 'work' ? 'b' : 'a'].includes('t1'),
+          ),
+      )
+      assert.deepEqual(snapshotPlan(result.options[0], without).filters.excludeByOccasion.work, [
+        't1',
+      ])
+    }
+  }
+  for (const msg of [
+    'Office without red, dinner with Ribbed knit tank',
+    'Công sở không màu đỏ, hẹn tối mặc áo dệt gân sát nách',
+  ]) {
+    const q = parse(msg)
+    assert.deepEqual(q.avoidByOccasion.work, ['Poppy', 'Merlot'])
+    for (const f of [q, reversePlan(q)]) {
+      const opts = plan(f).options
+      assert.ok(
+        opts.length &&
+          opts.every(
+            (x) =>
+              !x[f.first === 'work' ? 'a' : 'b'].includes('t1') &&
+              x[f.first === 'work' ? 'b' : 'a'].includes('t1'),
+          ),
+      )
+    }
+  }
+})
+test('Direct date replacements equal removing and re-adding the date, without stale pins', async () => {
+  const { scheduleFor } = await import('../lib/engine.mjs')
+  const q = {
+    first: 'work',
+    second: 'dinner',
+    pins: ['b1'],
+    nextPins: ['t2'],
+    budget: 2000000,
+    excludeByOccasion: { work: ['t3'], dinner: ['t1'] },
+  }
+  const next = scheduleFor(q, 'work', 'event')
+  assert.deepEqual(next, scheduleFor(scheduleFor(q, 'work'), 'work', 'event'))
+  assert.deepEqual(next.nextPins, [])
+  assert.deepEqual(next.excludeByOccasion, { work: ['t3'] })
+  assert.deepEqual(next.pins, ['b1'])
+  assert.equal(next.budget, 2000000)
+  assert.ok(plan(next).options.length)
+})
+test('Cancelling all unstarted places in the current session never touches uploads, uncertain jobs, submitted work or another visitor', async () => {
+  const sid = 'c'.repeat(36),
+    other = 'd'.repeat(36)
+  const DB = mockDB(),
+    env = { DB, CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 6 },
+    url = 'https://demo.example'
+  for (const [i, state] of [
+    'held',
+    'held',
+    'uploading',
+    'uncertain',
+    'pending',
+    'success',
+  ].entries()) {
+    await DB.prepare("INSERT INTO jobs(key,sid,pool,started,state) VALUES(?,?,'public',?,?)")
+      .bind('q' + i, i === 0 ? other : sid, Date.now(), state)
+      .run()
+  }
+  const request = (op) =>
+    handle(
+      new Request(url + '/api/' + op, {
+        method: op === 'mode' ? 'GET' : 'POST',
+        headers: {
+          origin: url,
+          'x-nep': '1',
+          'x-release-held': 'this-session',
+          cookie: 'nep_sid=' + sid,
+        },
+      }),
+      env,
+    )
+  assert.equal((await (await request('mode')).json()).unstarted, 1)
+  assert.equal((await (await request('release')).json()).places, 1)
+  assert.equal((await (await request('release')).json()).places, 0)
+  assert.equal(await DB.prepare('SELECT COUNT(*) AS n FROM jobs').bind().first('n'), 5)
+  assert.equal(await DB.prepare("SELECT sid FROM jobs WHERE state='held'").bind().first('sid'), other)
+})

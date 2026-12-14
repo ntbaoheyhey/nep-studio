@@ -16,7 +16,16 @@ import {
   PartyPopper,
 } from 'lucide-react'
 import { catalog, byId, labels, occasions } from '../lib/catalog.mjs'
-import { advise, unique, plan, parse, editPlan, amendPlan, reversePlan } from '../lib/engine.mjs'
+import {
+  advise,
+  unique,
+  plan,
+  parse,
+  editPlan,
+  amendPlan,
+  reversePlan,
+  scheduleFor,
+} from '../lib/engine.mjs'
 import { dims } from '../lib/validate.mjs'
 export const money = (n) => Number(n).toLocaleString('vi-VN') + ' ₫'
 export const ocIcon = {
@@ -509,6 +518,10 @@ export function reason(t, r) {
         'No identical outfit fits both occasions. Switch back to one change.',
         'Không thể mặc lại cùng bộ. Hãy chuyển về đổi một món.',
       ),
+      twoChanges: t(
+        'Changing both the top and the jacket takes two changes. Allow one piece at both occasions, or remove the jacket rule.',
+        'Đổi cả áo và áo khoác cần hai lần thay. Hãy cho phép mặc chung một món hoặc bỏ điều kiện áo khoác.',
+      ),
       change: t(
         'No one-change pair. Try one occasion or unpin a piece.',
         'Không có cặp chỉ đổi một món. Bỏ ghim hoặc chọn một dịp.',
@@ -558,19 +571,14 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
   const [skip, skipRepair] = useState(null)
   const [measuring, setMeasuring] = useState(false)
   const rescue = asked || skip === f ? null : recover(look, f, result)
-  const change = (o) =>
-    setF(
-      o.second === ''
-        ? {
-            ...f,
-            ...o,
-            noOuter: noJacket,
-            nextPins: [],
-            nextLayer: noJacket ? 'off' : 'auto',
-            repeat: false,
-          }
-        : { ...f, ...o },
-    )
+  const [dateNotice, announce] = useState(false)
+  const change = (o) => {
+    if (o.first !== undefined || o.second !== undefined) {
+      const updated = scheduleFor(f, o.first ?? f.first, o.second ?? f.second)
+      if (updated !== f) announce(true)
+      setF(updated)
+    } else setF({ ...f, ...o })
+  }
   const ask = (s) => {
     if (!s.trim()) return
     const parsed = parse(
@@ -704,6 +712,14 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
           'Studio chỉ dùng đồ trong danh mục. Cho hai dịp, giữ quần hoặc váy, rồi đổi áo hoặc thêm hay bỏ áo khoác. Ảnh riêng nằm ở mục Phối với đồ của mình.',
         )}
       </p>
+      {dateNotice && (
+        <p className="muted" role="status">
+          {t(
+            'Pins and restrictions for a removed occasion are cleared. Rules for the other date stay in place.',
+            'Đã xóa ghim và điều kiện riêng của dịp vừa bỏ. Điều kiện của dịp còn lại được giữ nguyên.',
+          )}
+        </p>
+      )}
       <h3>{t('First occasion', 'Dịp đầu tiên')}</h3>
       <Occasions
         t={t}

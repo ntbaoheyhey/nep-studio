@@ -290,6 +290,34 @@ try {
   console.log(
     'PASS unsent top after upload interruption, cancelled binding and resumed once with consent, no second bottom',
   )
+  // No receipt: the browser can still cancel unused capacity, without a handle to any image.
+  db.exec('DELETE FROM jobs;DELETE FROM outfit_limits;DELETE FROM usage_tick')
+  starts.length = 0
+  await p.evaluate(() => sessionStorage.removeItem('nep:receipt-v1'))
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await p.locator('.call button.primary').click()
+  await d.locator('input[aria-label="Choose photo"]').setInputFiles('public/img/b1.jpg')
+  await d.locator('.guidance img').waitFor()
+  await d.locator('.reviewEach').click()
+  await d.locator('.consent input').check()
+  await d.getByRole('button', { name: /Try full outfit/ }).click()
+  for (let i = 0; i < 100 && starts.length === 0; i++) await p.waitForTimeout(50)
+  assert.deepEqual(starts, ['b1'])
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  assert.equal(await d.count(), 0)
+  await p.locator('.call button.primary').click()
+  await d.locator('.releaseHolds summary').click()
+  await d.locator('.releaseHolds button').click()
+  await d.getByText('Unstarted steps cancelled · 1').waitFor()
+  assert.equal(db.prepare("select count(*) n from jobs where state='held'").get().n, 0)
+  assert.equal(
+    db.prepare("select count(*) n from jobs where pool='public' and upstream is not null").get().n,
+    1,
+  )
+  assert.deepEqual(starts, ['b1'])
+  console.log(
+    'PASS no receipt after acceptance, explicit session release clears only the unused place and keeps the submitted step',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'PASS browser + handler + SQLite, reload after b1 then t1 accepted with 0 public places, original t1 bytes recovered, exactly two mocked uploads and creates, unlink preserves spend',

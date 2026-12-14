@@ -233,3 +233,26 @@ test('A purchase before an explicit decision only affects realized margin, never
     before.results.ittMerchantBeforeFeeUSD.delta,
   )
 })
+test('Verified status never overrides recorded pants, layering, pin or date exclusions', () => {
+  for (const constraints of [
+    { layer: 'on' },
+    { nextLayer: 'off' },
+    { noOuter: true },
+    { repeat: true },
+    { avoid: ['Merlot'] },
+    { excludeByOccasion: { work: ['t1'] } },
+    { nextPins: ['t5'] },
+  ]) {
+    const x = sample()
+    Object.assign(x.roster[0].plan, constraints)
+    assert.equal(reconcile(x).results[x.roster[0].arm].validRetainedRate, 0)
+  }
+  const x = sample(),
+    r = x.roster[0]
+  r.plan.a[0] = r.plan.b[0] = 'b2'
+  r.plan.sizes.b2 = 'S'
+  x.orders[0].sku = 'b2'
+  assert.ok(reconcile(x).results[r.arm].validRetainedRate > 0)
+  r.plan.onlyPants = true
+  assert.equal(reconcile(x).results[r.arm].validRetainedRate, 0)
+})

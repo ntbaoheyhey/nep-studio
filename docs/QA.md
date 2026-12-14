@@ -8,7 +8,7 @@ The [design review](review/result2.md) evaluated an early concept. It does not s
 |---|---|---|
 | Catalogue and sizing | All 18 primary files passed the shared checks. Range gaps, edge cases and preference ties tested. Three fictional labels. | Passed |
 | Search | All twenty ordered pairs compared with an independently implemented brute-force oracle, including a greedy failure. Each occasion has at least two labels per category. | Passed |
-| Local tests | 98 Node test groups, including two language patterns, mock layers, backoff, caps and reservations. | Passed |
+| Local tests | 102 Node test groups, including two language patterns, mock layers, backoff, caps and reservations. | Passed |
 | Mobile web | Public Chrome 390 × 844 and WebKit 375 × 844 and 390 × 844. Picked items, owned toggles, swap, size, shopping link, consent screen, chat with follow-up, budget gap, localization, favorites and intake form opened. Checked 360 × 800 with local mock and 1430 × 982 visually. Emulated viewport only. | Passed in tested browsers |
 | Accessibility | axe on main screen, comparison, profile, upload and intake. Missing intake label fixed and retested. No flagged WCAG 2 A/AA or 2.1 AA rules on these screens. Manual assistive technology testing pending. | Automated checks passed |
 | Performance | One hosted run reported 484,354 bytes in Chrome resource timing and 429,623 bytes in WebKit. These are transfer sums for listed resources, not full document totals or a latency benchmark. | Observation |

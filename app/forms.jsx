@@ -157,6 +157,28 @@ export function Try({
   const [review, setReview] = useState(null),
     [source, setSource] = useState('original')
   const [kind, setKind] = useState('scarf')
+  const [releasing, releaseBusy] = useState(false)
+  const [holdNote, reportHold] = useState('')
+  async function releaseHolds() {
+    if (releasing || busy) return
+    releaseBusy(true)
+    try {
+      const res = await post(
+        'release',
+        null,
+        { 'x-release-held': 'this-session' },
+        AbortSignal.timeout(12000),
+      )
+      const body = await res.json()
+      if (!res.ok || !body.released) throw Error()
+      reportHold(t('Unstarted steps cancelled', 'Đã hủy bước chưa chạy') + ' · ' + body.places)
+      await reloadMode()
+    } catch {
+      reportHold(t('Release not confirmed. Try again.', 'Chưa xác nhận hủy. Hãy thử lại.'))
+    } finally {
+      releaseBusy(false)
+    }
+  }
   const [stopping, setStopping] = useState(false)
   const [paused, setPaused] = useState(false)
   const [preparing, setPreparing] = useState(false)
@@ -215,6 +237,7 @@ export function Try({
   const retry =
     refund && refund.entry === prefix(queue, completed.length + 1) && !recovering && limit > 0
   const canRun =
+    !releasing &&
     (!reviewOnly || recovering) &&
     (!retry || retryConfirmed) &&
     deletion !== 'pending' &&
@@ -524,6 +547,29 @@ export function Try({
           </button>
         </div>
       )}
+      {!busy && mode.unstarted > 0 && (
+        <details className="releaseHolds">
+          <summary>
+            {t('Reserved steps in this browser', 'Bước đang giữ chỗ trên trình duyệt này')} ·{' '}
+            {mode.unstarted}
+          </summary>
+          <p>
+            {t(
+              'Cancel unstarted steps across your Nếp tabs, including any active queue. Already submitted steps and charges stay unchanged.',
+              'Hủy các bước chưa chạy trong mọi thẻ Nếp, kể cả hàng đợi đang mở. Ảnh đã gửi và chi phí đã ghi nhận vẫn giữ nguyên.',
+            )}
+          </p>
+          <button
+            type="button"
+            disabled={releasing}
+            className="secondary wide"
+            onClick={releaseHolds}
+          >
+            {t('Cancel unstarted steps in all tabs', 'Hủy bước chưa chạy ở mọi thẻ')}
+          </button>
+        </details>
+      )}
+      {holdNote && <p role="status">{holdNote}</p>}
       {!busy && !recovering && !result && (
         <>
           {!mode.live ? (

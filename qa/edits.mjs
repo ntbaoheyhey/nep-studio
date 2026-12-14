@@ -78,6 +78,41 @@ async function check(vi, width) {
     await nav('chat')
     await chat(
       l(
+        'Office then dinner, Ribbed knit tank only for dinner, blazer only for dinner',
+        'Đi làm rồi hẹn tối, áo dệt gân sát nách chỉ cho hẹn tối, blazer chỉ cho hẹn tối',
+      ),
+    )
+    assert.match(
+      await d.locator('.bubble[role=status]').last().innerText(),
+      /two changes|hai lần thay/,
+    )
+    assert.equal(
+      await d
+        .getByRole('button', { name: l('Use this plan', 'Chọn phương án này'), exact: true })
+        .count(),
+      0,
+    )
+    await click(l('Clear filters & pins', 'Bỏ lọc và ghim'), d)
+    await chat(
+      l(
+        'Office with Ribbed knit tank, Dinner with Poplin shirt',
+        'Công sở mặc áo dệt gân sát nách, hẹn tối mặc sơ mi poplin',
+      ),
+    )
+    await d
+      .getByRole('button', { name: l('Celebration', 'Dự tiệc'), exact: true })
+      .last()
+      .click()
+    assert.ok(!(await d.locator('.chip').allTextContents()).some((s) => s.includes(shirt)))
+    assert.ok(
+      await d
+        .getByRole('button', { name: l('Use this plan', 'Chọn phương án này'), exact: true })
+        .isEnabled(),
+    )
+    await close()
+    await nav('chat')
+    await chat(
+      l(
         'Office – Ribbed knit tank, Dinner – Poplin shirt under 2m',
         'Công sở – Áo dệt gân sát nách, Hẹn tối – Sơ mi poplin dưới 2 triệu',
       ),
