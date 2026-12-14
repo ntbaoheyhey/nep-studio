@@ -6,7 +6,7 @@ The blind design gate passed. The commerce and photo-quality gates are open. See
 |---|---|---|
 | Catalogue and sizing | All 18 primary files passed the shared checks. Range gaps, edge cases and preference ties tested. Three fictional labels. | Passed |
 | Search | All twenty ordered pairs compared with an independently implemented brute-force oracle, including a greedy failure. Each occasion has at least two labels per category. | Passed |
-| Local tests | 29 Node test groups, including two language patterns, mock layers, backoff, caps and reservations. | Passed |
+| Local tests | 35 Node test groups, including two language patterns, mock layers, backoff, caps and reservations. | Passed |
 | Mobile web | Public Chrome 390 × 844 and WebKit 375 × 844 and 390 × 844. Picked items, owned toggles, swap, size, shopping link, consent screen, chat with follow-up, budget gap, localization, favorites and intake form opened. Checked 360 × 800 with local mock and 1430 × 982 visually. Emulated viewport only. | Passed in tested browsers |
 | Accessibility | axe on main screen, comparison, profile, upload and intake. Missing intake label fixed and retested. No flagged WCAG 2 A/AA or 2.1 AA rules on these screens. Manual assistive technology testing pending. | Automated checks passed |
 | Performance | One hosted run reported 484,354 bytes in Chrome resource timing and 429,623 bytes in WebKit. These are transfer sums for listed resources, not full document totals or a latency benchmark. | Observation |
@@ -40,3 +40,8 @@ Both engines also passed the public 360, 390, 768 and 1440 pixel checks for an a
 ## Result retrieval regression
 
 The Workers runtime rejects the fetch redirect mode named error. A successful generation previously ended in a 503 at the result proxy. A workerd regression test now exercises the production poll handler with a mocked provider. The deployed queue returned two subsequent original JPEGs at 1000 × 1500 with the AI label intact. The input was a previously completed first stage. There were two new completed requests and six polls in that run. This is one integration observation. No physical phone or real accessory claim follows from it. A simulated cold five-piece browser run verified one confirmation, ordered b1, t1, o1 and two accessory submissions followed by a final download link. Accessory fidelity is unverified.
+
+
+## Product and wardrobe layout
+
+The shop is the entry page. The previous Studio and its automated checks start at #studio. Six additional test groups cover all product and wardrobe category combinations, matching prefixes, bag lines, local color extraction, ordered server approval slots and retry safety. See [wardrobe QA](SHOP.md) for the camera and upload scope.

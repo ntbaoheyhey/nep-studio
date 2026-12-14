@@ -26,7 +26,7 @@ export default async function Product({ params, searchParams }) {
               ? 'Trang thử nghiệm của thương hiệu hư cấu. Không nhận đơn hoặc thanh toán.'
               : 'Fictional label storefront. This demo accepts no orders or payments.'}
           </p>
-          <a className="primary" href="/">
+          <a className="primary" href="/#studio">
             {vi ? 'Về phòng thử' : 'Return to studio'}
           </a>
         </div>

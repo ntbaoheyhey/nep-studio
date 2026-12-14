@@ -10,6 +10,8 @@ A shopper standing in front of a mirror can try one top, keep the trousers and t
 
 ## What it does
 
+Start in the shop and select a product. Photograph one or two things you already wear. Compare each with the store selection or combine both when the categories fit. You can preview the pairings locally before deciding to share a portrait. Only the store item counts toward the bag. The stylist and Studio remain available separately.
+
 Start with a piece you own or an empty calendar. Tell the bilingual stylist about the day, weather, constraints and budget. Nếp builds from 18 items across three fictional labels and five occasions. The one-change rule keeps the same bottom. Change the top or add or remove a layer. Owned pieces cost zero in the shopping list and shared pieces count once. If a budget is too tight the planner gives the minimum gap.
 
 Ask “What if I skip this?” and Nếp removes the item from both searches, then shows a replacement basket or explains the constraint. If wearing the same outfit twice is a better option, you can choose it explicitly. If only one item breaks the fit or budget, Nếp can repair both outfits with a single substitution.
@@ -45,7 +47,7 @@ The application, catalogue, search and interface were created during the submiss
 
 [Open the studio](https://nep-one-change.doubledrum16.chatgpt.site) · [Source, licence and setup](https://github.com/ntbaoheyhey/nep-studio) · [Screenshots](https://github.com/ntbaoheyhey/nep-studio/tree/main/docs/screenshots)
 
-Try Office and Dinner, then Compare. Mark the trousers already owned. Ask for “Office then dinner under 1.5m, no skirts”. Open My fit. For live access only use your own adult photo after reading the processing notice. A limited testing allowance is separate from the public demo. No purchase is needed.
+Select an item and choose Pair with my clothes, or open Studio and try Office and Dinner, then Compare. Mark the trousers already owned. Ask for “Office then dinner under 1.5m, no skirts”. Open My fit. For live access only use your own adult photo after reading the processing notice. A limited testing allowance is separate from the public demo. No purchase is needed.
 
 ## Next steps
 

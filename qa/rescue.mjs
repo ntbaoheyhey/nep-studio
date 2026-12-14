@@ -35,7 +35,7 @@ try {
       assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth))
       await p.screenshot({ path: folder + '/' + name + width + '.jpg', quality: 90 })
     }
-    await p.goto(process.argv[2] || 'http://127.0.0.1:4317/', {
+    await p.goto((process.argv[2] || 'http://127.0.0.1:4317/').split('#')[0] + '#studio', {
       waitUntil: 'networkidle',
       timeout: 35000,
     })

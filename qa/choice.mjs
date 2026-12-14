@@ -28,7 +28,7 @@ const shot = async (name) => {
 }
 try {
   await ctx.route('**/api/start', (r) => r.abort())
-  await p.goto(process.argv[2] || 'http://127.0.0.1:4317/', {
+  await p.goto((process.argv[2] || 'http://127.0.0.1:4317/').split('#')[0] + '#studio', {
     waitUntil: 'networkidle',
     timeout: 30000,
   })

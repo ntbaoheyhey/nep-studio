@@ -1,0 +1,25 @@
+# Shop and wardrobe • 14 December 2026
+
+[Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Example product](https://nep-one-change.doubledrum16.chatgpt.site/#product/t1) · [Pair with your clothes](https://nep-one-change.doubledrum16.chatgpt.site/#wardrobe/t1) · [Two-occasion Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio)
+
+The store starts with products. The phone grid has two columns and a wide screen has four. A shopper can go straight from a product to a sized bag line. Camera pairing is entirely optional. The heart saves items, while Studio keeps its own saved outfits and shopping list. All labels are fictional and checkout handoffs remain simulations.
+
+## Try the pairing flow
+
+1. Open the ribbed knit tank. Inspect the chart and choose M. Tap **Pair with my clothes** or use the direct camera action on a product card.
+2. Allow a camera preview or choose a local photo. Shoot one whole garment per image. No person in the garment shots. JPEG, PNG or WebP up to 20 MB before local normalization. The shutter creates a still and closes the stream. If camera access is denied, the native capture input or library works independently. The browser requests no microphone.
+3. Add up to two garments and identify their types. Use jeans and a cardigan to see both individual pairings and the combined look. Use jeans and a skirt to compare two alternatives. A top cannot occupy the same slot as another top. The original store item remains in each combination. Color feedback uses a central color sample and corner-background heuristic. Patterned garments or busy backdrops can mislead it.
+4. The free local board distinguishes owned garments and one new purchase. Only the store item can enter the bag. Select the try-on button if an AI preview is needed. Inspect the quoted count, supply a separate full-length adult portrait with rights, then opt in. Items already rendered in a matching prefix can be reused. If public capacity is insufficient, select a less expensive pairing or keep comparing locally.
+5. A completed run can be downloaded. Select a size on the product page or add the store piece directly from a finished preview with a size chosen. The demo accepts no payments.
+
+## Data handling
+
+Raw clothing images, normalized JPEGs and the portrait live in browser memory until cleared or the tab is closed. No remote classification is used. The user's own pieces enter the existing server flow only on confirmation. Typed garment titles come from a fixed list. On a personal run only one catalogue SKU and one or two distinct eligible wardrobe categories are valid, ordered bottom, top, outer. Every paid stage is checked against its declared run, ordered position, remaining credit limit and prior request hash. D1 limits duplicate launches. The batch ledger contains hashes, step positions and time. It is pruned after 24 hours on subsequent declarations. No personal images go into the catalogue or bag. The provider's [review terms](https://clothsyai.fabricvton.com/tos) still apply to uploaded assets.
+
+## Checks and limitations
+
+Use **node qa/wardrobe.mjs** with the optional base URL and the same test setup as [QA](QA.md). Set WEBKIT=1 for WebKit. The QA intercepts billable calls and never submits a real person. It uses sample clothing photos as test fixtures. Both Chrome and WebKit passed 320, 360, 390, 820 and 1440 px widths. The shutter test uses a simulated video track on Chrome, denied access is tested in both engines. These checks cannot establish results on physical cameras, real-person output or any commercial uplift.
+
+The initial software review scored 8.80, identified unlabeled mobile shortcuts and a confusing three-way comparison, and prompted a second interface pass. The [revised review](review/shop-result.md) scored technical depth 9.4, interaction 8.9, shopper impact mechanism 9.1 and originality 8.8. The mean 9.05 met the existing 9.0 bar. Commercial testability 9.0 met the separate 8.5 floor. This is a separate AI evaluation using screens and verification notes, not contest judging. The most recent pass added context-specific labels and per-variant credit information.
+
+For a retailer pilot enroll all eligible item-page visitors before showing the feature. Measure retained contribution per assigned shopper after returns, fulfillment and rendering costs, including non-buyers, capped sessions and people who decline camera permission. Keep the same checkout in both arms. Pre-register the window, abandonment limits, sample size and minimum meaningful lift using the retailer's data. Compare avoidable purchases via the same return-reason fields in both arms. Time to a pairing is a diagnostic in the treatment arm only. No tracking is active in the prototype.

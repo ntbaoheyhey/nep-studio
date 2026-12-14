@@ -1,8 +1,8 @@
-# Nếp · One change, two occasions
+# Nếp · Shop and style
 
 Nếp helps a shopper plan an outfit around something they already own. Start with a piece or describe two occasions in English or Vietnamese. Keep the same bottom and change one top or add or remove a jacket. See what to pack and what the union of unowned pieces costs.
 
-[Try the studio](https://nep-one-change.doubledrum16.chatgpt.site) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
+[Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Wardrobe pairing](docs/SHOP.md) · [Open Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
 [Watch the 2m 38s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
 
@@ -12,7 +12,9 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 ## Try without credits
 
-Switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
+Start on the product grid. Choose the ribbed knit tank and **Pair with my clothes**. Add one or two garment photos and choose each type to compare the local combinations. The bag counts only new products. All stores are illustrative. See the [shopping walkthrough](docs/SHOP.md).
+
+In Studio, switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
 
 Set a budget of 1,700,000 ₫ to see a single-swap fix. At 900,000 ₫ try **Wear it twice**. In the list tap **What if I skip this?** to remove the item from both looks. A backup can be undone. Compare shows the cost of different change rules. Confirm the listed queue once. Keep the tab open. The studio applies each piece to the last finished image, then shows the final outfit. You can stop after the current piece, resume from a completed prefix and download each stage.
 
@@ -27,10 +29,11 @@ npm run images
 npm run build
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_jobs.sql
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_counters.sql
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_outfit_limits.sql
 npm run dev
 ~~~
 
-Run the migration once on a fresh checkout. Use npm start after building to use the migrated production preview. Hosted deployment applies the same SQL via Sites. The native project id is specific to this deployment. To fork onto Sites use your own project id. For a new production host set CATALOG_ORIGIN to its HTTPS origin, serving /img/*.jpg directly with no redirect.
+Run each migration once on a fresh checkout. Use npm start after building to use the migrated production preview. Hosted deployment applies the same SQL via Sites. The native project id is specific to this deployment. To fork onto Sites use your own project id. For a new production host set CATALOG_ORIGIN to its HTTPS origin, serving /img/*.jpg directly with no redirect.
 
 ## API and data flow
 

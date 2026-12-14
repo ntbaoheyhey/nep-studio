@@ -37,7 +37,7 @@ try {
     if (api === 'brand') return r.continue()
     return r.fulfill({ json: { ok: true } })
   })
-  await p.goto('http://127.0.0.1:4317/', { waitUntil: 'networkidle', timeout: 30000 })
+  await p.goto('http://127.0.0.1:4317/#studio', { waitUntil: 'networkidle', timeout: 30000 })
   await tap('Try on me')
   const img = d.locator('input[aria-label="Choose photo"]')
   await img.setInputFiles({

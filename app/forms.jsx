@@ -5,7 +5,8 @@ import { labels, occasions, byId } from '../lib/catalog.mjs'
 import { validProduct, dims, parseRange } from '../lib/validate.mjs'
 import { previewReport } from '../lib/choice.mjs'
 import { extras, makeQueue, stepId, progressOf } from '../lib/layers.mjs'
-import { nextInput, resize, post, sequence } from '../lib/try.mjs'
+import { outfitPlan } from '../lib/wardrobe.mjs'
+import { runLayer, nextInput, resize, post, sequence } from '../lib/try.mjs'
 import { ProductImg, Look, keyFor } from './ui'
 export function errorText(t, code) {
   if (['LIMIT', 'INSUFFICIENT_CREDITS'].includes(code))
@@ -45,6 +46,11 @@ export function errorText(t, code) {
       'The preview link expired. Choose another photo.',
       'Liên kết ảnh đã hết hạn. Hãy chọn ảnh khác.',
     )
+  if (code === 'INVALID_PLAN')
+    return t(
+      'This combination has changed. Reopen the selected pairing and confirm the new count.',
+      'Bộ đồ đã thay đổi. Mở lại bộ đã chọn để xác nhận số lượt mới.',
+    )
   if (code === 'INVALID_ACCESSORY')
     return t(
       'Select one accessory on a plain light background, JPEG or PNG up to 4 MB.',
@@ -70,6 +76,10 @@ export function errorText(t, code) {
 export function Try({
   t,
   ids: clothes,
+  personal = [],
+  shopping = false,
+  onFinish,
+  onBag,
   addons,
   setAddons,
   reloadMode,
@@ -99,10 +109,7 @@ export function Try({
   const [paused, setPaused] = useState(false)
   const [preparing, setPreparing] = useState(false)
   const stop = useRef(false)
-  const queue = makeQueue(
-    clothes.map((k) => byId[k]),
-    addons,
-  )
+  const queue = makeQueue([...clothes.map((k) => byId[k]), ...personal], addons)
   const ids = queue.map(stepId),
     items = queue.map((x) => (typeof x === 'string' ? byId[x] : x))
   const { completed, remaining: limit } = progressOf(queue, cache)
@@ -164,6 +171,7 @@ export function Try({
     stop.current = false
     setStopping(false)
     setPaused(false)
+    const plan = personal.length ? outfitPlan(queue, limit, crypto.randomUUID()) : null
     setBusy(true)
     setReview(null)
     error('')
@@ -185,7 +193,13 @@ export function Try({
             document.querySelector('dialog .content')?.scrollTo({ top: 0 })
           }
         },
-        undefined,
+        plan
+          ? (file, item, access, signal, progress) =>
+              runLayer(file, item, access, signal, progress, undefined, undefined, {
+                ...plan,
+                step: queue.indexOf(item),
+              })
+          : undefined,
         { prepare: nextInput, shouldStop: () => stop.current },
       )
       if (!output) setPaused(true)
@@ -437,7 +451,7 @@ export function Try({
                   i + 1
                 )}
               </span>
-              {items[i].kind && !busy && (
+              {items[i].kind && !items[i].personal && !busy && (
                 <button
                   className="ico"
                   aria-label={t('Remove ', 'Bỏ ') + t(items[i].en, items[i].vi)}
@@ -450,7 +464,7 @@ export function Try({
           )
         })}
       </div>
-      {!busy && (
+      {!busy && !shopping && (
         <details className="accessories">
           <summary>{t('Add an accessory · Experimental', 'Thêm phụ kiện · Thử nghiệm')}</summary>
           <p>
@@ -522,7 +536,20 @@ export function Try({
               )}
             </p>
           ) : !code && mode.available < limit ? (
-            <p className="warning">{errorText(t, 'LIMIT')}</p>
+            <p role="status" className="warning">
+              {t(
+                'This preview needs ' +
+                  limit +
+                  ' credits. ' +
+                  mode.available +
+                  ' public credits remain. Choose fewer pieces or enter a judge code.',
+                'Bộ này cần ' +
+                  limit +
+                  ' credit. Còn ' +
+                  mode.available +
+                  ' lượt công khai. Hãy chọn ít món hơn hoặc nhập mã giám khảo.',
+              )}
+            </p>
           ) : null}
           {!busy && (
             <>
@@ -550,9 +577,17 @@ export function Try({
           )}
         </>
       )}
+      {result && shopping && onBag && (
+        <button className="primary wide" onClick={onBag}>
+          {t('Add to bag', 'Thêm vào giỏ')}
+        </button>
+      )}
       {result && (
-        <button className="primary wide" onClick={() => open('compare')}>
-          {t('Compare looks', 'So sánh')}
+        <button
+          className={shopping && onBag ? 'link wide' : 'primary wide'}
+          onClick={() => (shopping ? onFinish() : open('compare'))}
+        >
+          {shopping ? t('Return to product', 'Về sản phẩm') : t('Compare looks', 'So sánh')}
         </button>
       )}
       {photo && (

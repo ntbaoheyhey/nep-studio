@@ -4,11 +4,12 @@ import '@fontsource-variable/newsreader/wght-italic.css'
 import '@fontsource-variable/dm-sans'
 import './globals.css'
 import './polish.css'
+import './store.css'
 
 export const metadata: Metadata = {
-  title: 'Nếp · One change, two occasions',
+  title: 'Nếp · Shop & style',
   description:
-    'A bilingual outfit studio for real days. Style, compare sizes and preview a look across labels.',
+    'Discover clothing, pair a piece with your own wardrobe and try on a look in English or Vietnamese.',
   icons: { icon: '/favicon.svg' },
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {

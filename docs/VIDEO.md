@@ -1,6 +1,6 @@
 # Demo script · Nếp
 
-Target length 2m 38s. English captions without music. The recording uses the deployed app in a 390 × 844 emulated viewport. Actions and captions below follow the current walkthrough.
+This recording demonstrates [Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio). The product grid is now the entry screen. Target length 2m 38s. English captions without music. The recording uses the deployed app in a 390 × 844 emulated viewport. Actions and captions below follow the current walkthrough.
 
 | Approx. time | Action | On-screen line |
 |---|---|---|

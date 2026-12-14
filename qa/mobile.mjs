@@ -54,7 +54,7 @@ async function audit() {
   )
 }
 try {
-  await p.goto(url, { waitUntil: 'networkidle', timeout: 30000 })
+  await p.goto(url.split('#')[0] + '#studio', { waitUntil: 'networkidle', timeout: 30000 })
   console.log(
     'page',
     await p.title(),

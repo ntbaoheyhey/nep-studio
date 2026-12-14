@@ -1,4 +1,5 @@
 'use client'
+import Storefront from './storefront'
 import { Without, Strategy } from './options'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
@@ -97,6 +98,39 @@ function why(p, ids, oc, t) {
   )
 }
 export default function Home() {
+  const [route, setRoute] = useState('shop')
+  const inStudio = route === 'studio'
+  useEffect(() => {
+    function changed() {
+      const loc = location.hash.slice(1)
+      setRoute(loc === 'studio' || /^(product|wardrobe)\/[tbo][1-6]$/.test(loc) ? loc : 'shop')
+      M('')
+      sw('')
+      W('')
+      D({})
+    }
+    changed()
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
+  function go(next) {
+    if (next === route) {
+      window.scrollTo(0, 0)
+      return
+    }
+    location.hash = next
+    if (next === 'studio') window.scrollTo(0, 0)
+  }
+  function studioProduct(p) {
+    const start = p.occasions[0]
+    const f = { first: start, second: '', pins: [p.id], body, owned }
+    const option = plan(f).options[0]
+    if (option) apply(f, option)
+    else {
+      D(f)
+      M('plan')
+    }
+  }
   const [vi, V] = useState(false),
     t = (a, b) => (vi ? b : a)
   const [modal, M] = useState(''),
@@ -126,7 +160,7 @@ export default function Home() {
       .then(setMode)
       .catch(() => setMode({ live: false, available: 0 }))
   useEffect(() => {
-    V(read('vi', false))
+    V(read('vi', navigator.language.toLowerCase().startsWith('vi')))
     B(read('profile', {}))
     save(read('saved', []))
     O(read('owned', []))
@@ -170,6 +204,7 @@ export default function Home() {
   }
   function apply(f, o) {
     if (!o) return
+    if (!inStudio) go('studio')
     if (f.body && f.body !== body && JSON.stringify(f.body) !== JSON.stringify(body)) update(f.body)
     P({ ...look, side, filters })
     L(o)
@@ -286,6 +321,14 @@ export default function Home() {
   const budgetIssue = q.budget != null && q.budget !== '' && moneyTotal > q.budget
   const actions = (
     <>
+      <button
+        onClick={() => {
+          close()
+          go('shop')
+        }}
+      >
+        {t('Shop', 'Cửa hàng')}
+      </button>
       <button onClick={() => catalogFor('')}>
         <Shirt />
         {t('Collection', 'Bộ sưu tập')}
@@ -314,239 +357,279 @@ export default function Home() {
     ) : null
   return (
     <>
-      <header>
-        <div className="bar">
-          <button className="logo" aria-label="Nếp" onClick={() => apply({}, featured)}>
-            Nếp
-          </button>
-          <nav>
-            <button className="current" onClick={() => apply({}, featured)}>
-              {t('Studio', 'Phối đồ')}
-            </button>
-            {actions}
-          </nav>
-          <div className="tools">
-            <button
-              className="language"
-              onClick={() => {
-                V(!vi)
-                store('vi', !vi)
-              }}
-            >
-              {vi ? 'EN' : 'VI'}
-            </button>
-            <button className="ico" aria-label={headings.saved} onClick={() => M('saved')}>
-              <Heart />
-              {saved.length > 0 && <i>{saved.length}</i>}
-            </button>
-            <button className="ico" aria-label={headings.bag} onClick={() => M('bag')}>
-              <ShoppingBag />
-              <i>{purchase.length}</i>
-            </button>
-            <button className="ico mobile" aria-label={headings.menu} onClick={() => M('menu')}>
-              <Menu />
-            </button>
-          </div>
-        </div>
-      </header>
-      <main>
-        <div className="studio">
-          <div className="visual">
-            <Look ids={ids} t={t} result={result(ids)} />
-            <button
-              className="ico favorite"
-              aria-pressed={fav}
-              aria-label={t('Save look', 'Lưu bộ đồ')}
-              onClick={like}
-            >
-              <Heart fill={fav ? 'currentColor' : 'none'} />
-            </button>
-            {both && (
-              <div className="switch">
-                {['a', 'b'].map((key, i) => {
-                  let Icon = ocIcon[i ? look.second : look.first]
+      {!inStudio && (
+        <Storefront
+          route={route}
+          go={go}
+          t={t}
+          vi={vi}
+          language={() => {
+            V(!vi)
+            store('vi', !vi)
+          }}
+          stylist={() => M('chat')}
+          studio={studioProduct}
+          brand={() => M('brand')}
+          tint={tint}
+          fit={{ body, update, selected, setSize }}
+          trial={{
+            t,
+            photo,
+            changePhoto: (f) => {
+              if (photo) erase()
+              setPhoto(f)
+            },
+            erase,
+            cache,
+            refresh,
+            busy,
+            setBusy,
+            mode,
+            load,
+            consent,
+            setConsent: C,
+            code,
+            setCode: J,
+          }}
+        />
+      )}
+      {inStudio && (
+        <>
+          <header>
+            <div className="bar">
+              <button className="logo" aria-label="Nếp" onClick={() => apply({}, featured)}>
+                Nếp
+              </button>
+              <nav>
+                <button className="current" onClick={() => apply({}, featured)}>
+                  {t('Studio', 'Phối đồ')}
+                </button>
+                {actions}
+              </nav>
+              <div className="tools">
+                <button
+                  className="language"
+                  onClick={() => {
+                    V(!vi)
+                    store('vi', !vi)
+                  }}
+                >
+                  {vi ? 'EN' : 'VI'}
+                </button>
+                <button className="ico" aria-label={headings.saved} onClick={() => M('saved')}>
+                  <Heart />
+                  {saved.length > 0 && <i>{saved.length}</i>}
+                </button>
+                <button className="ico" aria-label={headings.bag} onClick={() => M('bag')}>
+                  <ShoppingBag />
+                  <i>{purchase.length}</i>
+                </button>
+                <button className="ico mobile" aria-label={headings.menu} onClick={() => M('menu')}>
+                  <Menu />
+                </button>
+              </div>
+            </div>
+          </header>
+          <main>
+            <div className="studio">
+              <div className="visual">
+                <Look ids={ids} t={t} result={result(ids)} />
+                <button
+                  className="ico favorite"
+                  aria-pressed={fav}
+                  aria-label={t('Save look', 'Lưu bộ đồ')}
+                  onClick={like}
+                >
+                  <Heart fill={fav ? 'currentColor' : 'none'} />
+                </button>
+                {both && (
+                  <div className="switch">
+                    {['a', 'b'].map((key, i) => {
+                      let Icon = ocIcon[i ? look.second : look.first]
+                      return (
+                        <button key={key} aria-pressed={side === key} onClick={() => S(key)}>
+                          <Icon />
+                          {i ? second : first}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              <div className="editor">
+                <div className="flex eyebrow">
+                  <small>
+                    {both
+                      ? q.repeat
+                        ? t('Wear it twice', 'Mặc lại cùng một bộ')
+                        : t('One change collection', 'Đổi một món')
+                      : t('Your outfit', 'Bộ đồ của bạn')}
+                  </small>
+                  <button className="subtle" onClick={() => M('plan')}>
+                    <SlidersHorizontal />
+                    {t('Edit plan', 'Sửa lịch')}
+                  </button>
+                </div>
+                <h1>
+                  {first}
+                  {both ? (
+                    <>
+                      <em>{t(' to ', ' đến ')}</em>
+                      {second.toLowerCase()}
+                    </>
+                  ) : null}
+                </h1>
+                <p className="intro">{pairText}</p>
+                {prev && (q.repeat || q.exclude?.length > 0) && (
+                  <button onClick={undo} className="link undo">
+                    <RefreshCcw />
+                    {t('Undo plan change', 'Hoàn tác đổi bộ')}
+                  </button>
+                )}
+                <button
+                  className={'planCost ' + (both ? 'bill' : '')}
+                  onClick={() => M('bag')}
+                  aria-live="polite"
+                >
+                  {both ? (
+                    <>
+                      <span>
+                        {first}
+                        <b>{money(cost(look.a, owned))}</b>
+                      </span>
+                      <span>
+                        {t('Extra for ', 'Thêm cho ') + second.toLowerCase()}
+                        <b>+{money(extra)}</b>
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      {t('To buy', 'Cần mua')}
+                      <b>{purchase.length}</b>
+                    </span>
+                  )}
+                  <span>
+                    {t('Total', 'Tổng cộng')}
+                    <b>{money(moneyTotal)}</b>
+                  </span>
+                </button>
+                <div className="rowhead">
+                  <small>
+                    {t(...occasions[oc])} · {money(cost(ids, owned))}
+                  </small>
+                  <button className="link" onClick={() => M('profile')}>
+                    <Ruler />
+                    {t('Find my size', 'Chọn cỡ')}
+                  </button>
+                </div>
+                <div className="pieces">
+                  {showIds(ids).map((id) => {
+                    const p = byId[id]
+                    return (
+                      <div key={id} className="row">
+                        <button
+                          className="rowlink"
+                          onClick={() => {
+                            W(id)
+                            M('item')
+                          }}
+                        >
+                          <ProductImg p={p} t={t} />
+                          <span className="info">
+                            <small>
+                              {p.brand}
+                              {size(id) ? ' · ' + size(id) : ''}
+                            </small>
+                            <strong>{name(id)}</strong>
+                            <span>{owned.includes(id) ? t('Owned', 'Đã có') : money(p.price)}</span>
+                          </span>
+                        </button>
+                        <button
+                          className="subtle swap"
+                          onClick={() => catalogFor(p.category)}
+                          aria-label={t('Swap ', 'Đổi ') + name(id)}
+                        >
+                          <ArrowLeftRight />
+                          <span>{t('Swap', 'Đổi')}</span>
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+                {ids.length === 2 && (
+                  <button className="link extra" onClick={() => catalogFor('outer')}>
+                    <Plus />
+                    {t('Add a layer', 'Thêm áo khoác')}
+                  </button>
+                )}
+                {(conflict || budgetIssue) && (
+                  <button className="warning" onClick={() => M(conflict ? 'profile' : 'plan')}>
+                    {conflict
+                      ? t('Size conflict · replan', 'Lệch cỡ · phối lại')
+                      : t('Over budget · replan', 'Vượt ngân sách · phối lại')}
+                  </button>
+                )}
+                <div className="call">
+                  <button className="primary grow" onClick={tryOn}>
+                    {conflict || budgetIssue ? (
+                      <>
+                        <RefreshCcw />
+                        {t('Fix look', 'Sửa bộ đồ')}
+                      </>
+                    ) : (
+                      <>
+                        <Camera />
+                        {t('Try on me', 'Thử trên ảnh')}
+                      </>
+                    )}
+                  </button>
+                  <button className="secondary" onClick={() => M('compare')}>
+                    <GalleryHorizontalEnd />
+                    {t('Compare', 'So sánh')}
+                  </button>
+                </div>
+                <button className="ask" onClick={() => M('chat')}>
+                  <Sparkles />
+                  {t('Ask the stylist', 'Hỏi trợ lý phối đồ')}
+                </button>
+              </div>
+            </div>
+            <div className="browse">
+              <div className="flex">
+                <h2>{t('Dress for the occasion', 'Phối đồ theo dịp')}</h2>
+                <button onClick={() => catalogFor('')} className="link">
+                  {t('Browse all pieces', 'Xem tất cả')}
+                </button>
+              </div>
+              <div className="edits">
+                {Object.entries(occasions).map(([k, s], i) => {
+                  let id = ['t2', 't4', 'b5', 'b6', 'o5'][i]
                   return (
-                    <button key={key} aria-pressed={side === key} onClick={() => S(key)}>
-                      <Icon />
-                      {i ? second : first}
+                    <button key={k} onClick={() => choose(k)}>
+                      <span>{t(...s)}</span>
+                      <img loading="lazy" src={byId[id].thumb} alt="" />
                     </button>
                   )
                 })}
               </div>
-            )}
-          </div>
-          <div className="editor">
-            <div className="flex eyebrow">
-              <small>
-                {both
-                  ? q.repeat
-                    ? t('Wear it twice', 'Mặc lại cùng một bộ')
-                    : t('One change collection', 'Đổi một món')
-                  : t('Your outfit', 'Bộ đồ của bạn')}
-              </small>
-              <button className="subtle" onClick={() => M('plan')}>
-                <SlidersHorizontal />
-                {t('Edit plan', 'Sửa lịch')}
-              </button>
             </div>
-            <h1>
-              {first}
-              {both ? (
-                <>
-                  <em>{t(' to ', ' đến ')}</em>
-                  {second.toLowerCase()}
-                </>
-              ) : null}
-            </h1>
-            <p className="intro">{pairText}</p>
-            {prev && (q.repeat || q.exclude?.length > 0) && (
-              <button onClick={undo} className="link undo">
-                <RefreshCcw />
-                {t('Undo plan change', 'Hoàn tác đổi bộ')}
-              </button>
-            )}
-            <button
-              className={'planCost ' + (both ? 'bill' : '')}
-              onClick={() => M('bag')}
-              aria-live="polite"
-            >
-              {both ? (
-                <>
-                  <span>
-                    {first}
-                    <b>{money(cost(look.a, owned))}</b>
-                  </span>
-                  <span>
-                    {t('Extra for ', 'Thêm cho ') + second.toLowerCase()}
-                    <b>+{money(extra)}</b>
-                  </span>
-                </>
-              ) : (
-                <span>
-                  {t('To buy', 'Cần mua')}
-                  <b>{purchase.length}</b>
-                </span>
-              )}
+            <footer>
               <span>
-                {t('Total', 'Tổng cộng')}
-                <b>{money(moneyTotal)}</b>
+                Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập thử nghiệm · Hãng hư cấu')}
               </span>
-            </button>
-            <div className="rowhead">
-              <small>
-                {t(...occasions[oc])} · {money(cost(ids, owned))}
-              </small>
-              <button className="link" onClick={() => M('profile')}>
-                <Ruler />
-                {t('Find my size', 'Chọn cỡ')}
+              <button className="link" onClick={() => M('brand')}>
+                {t('For labels', 'Cho thương hiệu')}
               </button>
-            </div>
-            <div className="pieces">
-              {showIds(ids).map((id) => {
-                const p = byId[id]
-                return (
-                  <div key={id} className="row">
-                    <button
-                      className="rowlink"
-                      onClick={() => {
-                        W(id)
-                        M('item')
-                      }}
-                    >
-                      <ProductImg p={p} t={t} />
-                      <span className="info">
-                        <small>
-                          {p.brand}
-                          {size(id) ? ' · ' + size(id) : ''}
-                        </small>
-                        <strong>{name(id)}</strong>
-                        <span>{owned.includes(id) ? t('Owned', 'Đã có') : money(p.price)}</span>
-                      </span>
-                    </button>
-                    <button
-                      className="subtle swap"
-                      onClick={() => catalogFor(p.category)}
-                      aria-label={t('Swap ', 'Đổi ') + name(id)}
-                    >
-                      <ArrowLeftRight />
-                      <span>{t('Swap', 'Đổi')}</span>
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-            {ids.length === 2 && (
-              <button className="link extra" onClick={() => catalogFor('outer')}>
-                <Plus />
-                {t('Add a layer', 'Thêm áo khoác')}
-              </button>
-            )}
-            {(conflict || budgetIssue) && (
-              <button className="warning" onClick={() => M(conflict ? 'profile' : 'plan')}>
-                {conflict
-                  ? t('Size conflict · replan', 'Lệch cỡ · phối lại')
-                  : t('Over budget · replan', 'Vượt ngân sách · phối lại')}
-              </button>
-            )}
-            <div className="call">
-              <button className="primary grow" onClick={tryOn}>
-                {conflict || budgetIssue ? (
-                  <>
-                    <RefreshCcw />
-                    {t('Fix look', 'Sửa bộ đồ')}
-                  </>
-                ) : (
-                  <>
-                    <Camera />
-                    {t('Try on me', 'Thử trên ảnh')}
-                  </>
-                )}
-              </button>
-              <button className="secondary" onClick={() => M('compare')}>
-                <GalleryHorizontalEnd />
-                {t('Compare', 'So sánh')}
-              </button>
-            </div>
-            <button className="ask" onClick={() => M('chat')}>
-              <Sparkles />
-              {t('Ask the stylist', 'Hỏi trợ lý phối đồ')}
-            </button>
-          </div>
-        </div>
-        <div className="browse">
-          <div className="flex">
-            <h2>{t('Dress for the occasion', 'Phối đồ theo dịp')}</h2>
-            <button onClick={() => catalogFor('')} className="link">
-              {t('Browse all pieces', 'Xem tất cả')}
-            </button>
-          </div>
-          <div className="edits">
-            {Object.entries(occasions).map(([k, s], i) => {
-              let id = ['t2', 't4', 'b5', 'b6', 'o5'][i]
-              return (
-                <button key={k} onClick={() => choose(k)}>
-                  <span>{t(...s)}</span>
-                  <img loading="lazy" src={byId[id].thumb} alt="" />
+              {photo && (
+                <button className="link" onClick={erase}>
+                  <Trash2 />
+                  {t('Clear photo & results', 'Xóa ảnh và kết quả')}
                 </button>
-              )
-            })}
-          </div>
-        </div>
-        <footer>
-          <span>
-            Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập thử nghiệm · Hãng hư cấu')}
-          </span>
-          <button className="link" onClick={() => M('brand')}>
-            {t('For labels', 'Cho thương hiệu')}
-          </button>
-          {photo && (
-            <button className="link" onClick={erase}>
-              <Trash2 />
-              {t('Clear photo & results', 'Xóa ảnh và kết quả')}
-            </button>
-          )}
-        </footer>
-      </main>
+              )}
+            </footer>
+          </main>
+        </>
+      )}
       {modal && (
         <Sheet
           key={modal + swap}
