@@ -23,3 +23,5 @@
 19. If the initial capacity check arrives late, update an untouched sample wardrobe but preserve a shopper’s explicit selection. Individual wardrobe pairings support the same per-piece restrictions as layered plans.
 20. Exclusions with explicit date labels stay with those dates. An explicit replacement of a named blazer with a cardigan removes the stale blazer filter. A sold-out matching size gets an availability warning and an in-stock alternative where possible.
 21. Check start and upload capacity before transmitting a portrait to the provider. A failed, released next job may be retried from a verified earlier receipt with two explicit permissions. An unconfirmed or successful later job still prevents that path.
+22. Retire held and provably unsent jobs and mark their unused bindings in one D1 batch. A previous successful result can then supply an approved continuation. Uncertain submissions keep their identity and reservation.
+23. Keep colour rules by appointment and preserve both dates when the shopper prefixes a follow-up with an occasion. Show an attainable preview directly in Studio whenever public capacity can cover only part of the queue.

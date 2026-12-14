@@ -219,3 +219,17 @@ test('Nonparticipants consume variant stock without changing pilot attribution o
   movement.token = x.roster[0].token
   assert.throws(() => reconcile(x), /external depletion/)
 })
+test('A purchase before an explicit decision only affects realized margin, never retained success', () => {
+  const x = sample(),
+    row = x.roster[0]
+  const before = reconcile(x)
+  delete row.plan.decidedAt
+  assert.throws(() => reconcile(x), /decision time/)
+  row.plan.decidedAt = 101
+  const next = reconcile(x)
+  assert.equal(next.results[row.arm].validRetainedRate, 0)
+  assert.equal(
+    next.results.ittMerchantBeforeFeeUSD.delta,
+    before.results.ittMerchantBeforeFeeUSD.delta,
+  )
+})

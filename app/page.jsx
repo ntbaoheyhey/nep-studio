@@ -37,6 +37,7 @@ import { Brand, Try, EraseNotice } from './forms'
 import { ReceiptRecovery } from './receipts'
 import { forgetReceipts } from '../lib/receipts.mjs'
 import { post } from '../lib/try.mjs'
+import { makeQueue, progressOf, prefix } from '../lib/layers.mjs'
 function read(k, d) {
   try {
     const value = JSON.parse(localStorage.getItem('nep:' + k))
@@ -383,7 +384,20 @@ export default function Home() {
     saved: t('Saved looks', 'Bộ đã lưu'),
     item: which ? name(which) : '',
   }
-  function tryOn() {
+  const [affordable, selectAffordable] = useState(null)
+  const queue = makeQueue(
+    ids.map((id) => byId[id]),
+    addons,
+  )
+  const progress = progressOf(queue, cache.current)
+  const room = mode.live ? Math.min(mode.available, mode.sessionRemaining ?? 6) : 0
+  const partial = progress.completed.length + room
+  const canPreview =
+    room > 0 &&
+    room < progress.remaining &&
+    !pending.current.has(prefix(queue, progress.completed.length + 1))
+  function tryOn(count) {
+    selectAffordable(typeof count === 'number' ? count : null)
     if (conflict || budgetIssue) {
       M(conflict ? 'profile' : 'plan')
       return
@@ -634,6 +648,20 @@ export default function Home() {
                       : t('Over budget · replan', 'Vượt ngân sách · phối lại')}
                   </button>
                 )}
+                {canPreview && !conflict && !budgetIssue && (
+                  <button className="previewChoice studioQuick" onClick={() => tryOn(partial)}>
+                    <b>
+                      {t('Preview within your allowance', 'Thử trong hạn mức')} · {room}{' '}
+                      {t(room === 1 ? 'credit' : 'credits', 'lượt')}
+                    </b>
+                    <span>
+                      {queue
+                        .slice(0, partial)
+                        .map((item) => (typeof item === 'string' ? name(item) : t(item.en, item.vi)))
+                        .join(' + ')}
+                    </span>
+                  </button>
+                )}
                 <div className="call">
                   <button className="primary grow" onClick={tryOn}>
                     {conflict || budgetIssue ? (
@@ -764,6 +792,7 @@ export default function Home() {
           {modal === 'brand' && <Brand t={t} />}
           {modal === 'try' && (
             <Try
+              initialCount={affordable}
               addons={addons}
               setAddons={setAddons}
               reloadMode={load}

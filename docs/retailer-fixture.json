@@ -145,6 +145,7 @@
       "capped": false,
       "fitAndFiltersVerified": true,
       "plan": {
+        "decidedAt": 25,
         "a": [
           "b1",
           "t1"

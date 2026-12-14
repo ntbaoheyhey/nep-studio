@@ -631,6 +631,16 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
             (id) => t(...occasions[date]) + ' · ' + t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi),
           ),
         ),
+      ...[next.first, next.second]
+        .filter((k) => k && next.avoidByOccasion?.[k]?.length)
+        .map(
+          (k) =>
+            t(...occasions[k]) +
+            ' · ' +
+            (next.avoidByOccasion[k].length > 2
+              ? t('Neutral colors', 'Màu trung tính')
+              : t('No red', 'Không màu đỏ')),
+        ),
       ...(next.exclude || []).map((id) => t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi)),
     ]
       .filter(Boolean)
@@ -806,6 +816,21 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
           ))}
         </div>
       )}
+      {[f.first, f.second]
+        .filter((date) => date && f.avoidByOccasion?.[date]?.length)
+        .map((date) => (
+          <button
+            key={date}
+            className="chip"
+            onClick={() => change({ avoidByOccasion: { ...f.avoidByOccasion, [date]: [] } })}
+          >
+            {t(...occasions[date])} ·{' '}
+            {f.avoidByOccasion[date].length > 2
+              ? t('Neutral colors', 'Màu trung tính')
+              : t('No red', 'Không màu đỏ')}{' '}
+            <X />
+          </button>
+        ))}
       {(f.style || f.avoid?.length > 0) && (
         <p className="muted">
           {f.style === 'minimal'

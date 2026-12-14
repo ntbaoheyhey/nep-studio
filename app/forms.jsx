@@ -122,6 +122,7 @@ export function Try({
   t,
   ids: clothes,
   personal = [],
+  initialCount = null,
   shopping = false,
   reviewOnly = false,
   continuation = false,
@@ -181,7 +182,7 @@ export function Try({
       }
     })
   }
-  const [previewCount, selectCount] = useState(null)
+  const [previewCount, selectCount] = useState(initialCount)
   const fullQueue = makeQueue([...clothes.map((k) => byId[k]), ...personal], addons)
   const queue =
     previewCount === 'last'

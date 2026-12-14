@@ -1234,3 +1234,44 @@ test('Prolonged full start window sends no portrait until the job can be accepte
   assert.equal((await attempt()).status, 200)
   assert.deepEqual(calls, ['images', 'tryons'])
 })
+test('Amendments to one date retain scoped colours, layers, pins, budget and the untouched outfit through reload', async () => {
+  const { amendPlan, reversePlan } = await import('../lib/engine.mjs')
+  const { snapshotPlan } = await import('../lib/saved-plan.mjs')
+  for (const [first, layer, colour] of [
+    [
+      'Office – Ribbed knit tank, Dinner – Poplin shirt under 2m',
+      'Dinner: no jacket',
+      'No red for dinner',
+    ],
+    [
+      'Công sở – Áo dệt gân sát nách, Hẹn tối – Sơ mi poplin dưới 2 triệu',
+      'Hẹn tối: không áo khoác',
+      'Không màu đỏ cho hẹn tối',
+    ],
+  ]) {
+    const initial = parse(first)
+    for (const schedule of [initial, reversePlan(initial)]) {
+      const l = amendPlan(schedule, parse(layer, schedule))
+      const q = amendPlan(l, parse(colour, l))
+      assert.equal(q.first, schedule.first)
+      assert.equal(q.second, schedule.second)
+      assert.deepEqual(q.pins, schedule.pins)
+      assert.deepEqual(q.nextPins, schedule.nextPins)
+      assert.equal(q.budget, 2000000)
+      assert.ok(q.avoidByOccasion.dinner.includes('Merlot') && !q.avoidByOccasion.work)
+      assert.equal(q[q.first === 'dinner' ? 'layer' : 'nextLayer'], 'off')
+      const a = plan(q)
+      assert.ok(
+        a.options.length &&
+          a.options.every(
+            (x) =>
+              x[q.first === 'work' ? 'a' : 'b'].includes('t1') &&
+              x[q.first === 'dinner' ? 'a' : 'b'][1] === 't2',
+          ),
+      )
+      const stored = snapshotPlan(a.options[0], q)
+      assert.ok(stored.filters.avoidByOccasion.dinner.includes('Merlot'))
+      assert.equal(plan({ ...stored, ...stored.filters }).options[0].key, a.options[0].key)
+    }
+  }
+})

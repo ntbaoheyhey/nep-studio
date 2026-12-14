@@ -96,6 +96,7 @@ export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
       if (!res.ok || !(await res.json()).released) throw Error('NETWORK')
       if (!abort.signal.aborted) {
         markReleased((old) => ({ ...old, [run]: true }))
+        if (row.tail && image && !image.canResume) show(null)
         reloadMode()
       }
     } catch {

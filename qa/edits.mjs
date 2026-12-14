@@ -78,6 +78,23 @@ async function check(vi, width) {
     await nav('chat')
     await chat(
       l(
+        'Office – Ribbed knit tank, Dinner – Poplin shirt under 2m',
+        'Công sở – Áo dệt gân sát nách, Hẹn tối – Sơ mi poplin dưới 2 triệu',
+      ),
+    )
+    await chat(l('Dinner: no jacket', 'Hẹn tối: không áo khoác'))
+    await chat(l('No red for dinner', 'Không màu đỏ cho hẹn tối'))
+    assert.equal(await d.locator('input[type=number]').first().inputValue(), '2000000')
+    assert.ok((await d.locator('.bubble[role=status]').last().innerText()).includes(shirt))
+    await apply()
+    await pieces.getByText(l('Ribbed knit tank', 'Áo dệt gân sát nách'), { exact: true }).waitFor()
+    await p.locator('.switch button').last().click()
+    await pieces.getByText(shirt, { exact: true }).waitFor()
+    assert.equal(await pieces.locator('.rowlink').count(), 2)
+    await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+    await nav('chat')
+    await chat(
+      l(
         'Office to dinner under 2m, add the Evening blazer for dinner',
         'Đi làm rồi ăn tối dưới 2 triệu, thêm blazer đen cho hẹn tối',
       ),

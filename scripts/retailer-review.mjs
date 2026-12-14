@@ -166,7 +166,7 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
   const availability = new Map()
   for (const row of roster) {
     if (!row.plan) continue
-    const at = row.plan.decidedAt ?? row.exposed
+    const at = row.plan.decidedAt
     requireRow(
       Number.isSafeInteger(at) && at >= row.exposed && at <= row.closed,
       'Invalid plan decision time',
@@ -221,8 +221,7 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
     )
     seen.add(line)
     person.margin += saleCents - refundCents - costCents - shippingCents - returnCostCents
-    if (!returned && row.purchasedAt >= (buyer.plan?.decidedAt ?? buyer.exposed))
-      person.retained.add(k)
+    if (!returned && buyer.plan && row.purchasedAt >= buyer.plan.decidedAt) person.retained.add(k)
   }
   requireRow(
     sum(orders, (x) => x.saleCents) === totals.salesCents &&

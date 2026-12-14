@@ -38,7 +38,8 @@ const p = await ctxBrowser.newPage({
 const sid = crypto.randomUUID(),
   starts = [],
   errors = []
-let rejectTop = false,
+let interruptUpload = false,
+  rejectTop = false,
   bottomFile = 'b1',
   lastBody = null,
   uploads = 0,
@@ -46,6 +47,8 @@ let rejectTop = false,
   polls = 0
 const renderer = async (url, opts) => {
   if (url.endsWith('/images')) {
+    if (interruptUpload && starts.length === 1)
+      return Response.json({ code: 'UNAVAILABLE' }, { status: 503 })
     lastBody = Buffer.from(await opts.body.get('file').arrayBuffer())
     return Response.json({ id: 'test-image-' + ++uploads })
   }
@@ -246,6 +249,46 @@ try {
   assert.equal(db.prepare("select count(*) n from jobs where pool='refunded'").get().n, 1)
   console.log(
     'PASS failed top after a completed bottom, reload, renewed permission, one replacement top, no duplicate bottom',
+  )
+  // Interrupt after an upload rejection but before provider creation.
+  db.exec('DELETE FROM jobs;DELETE FROM outfit_limits;DELETE FROM usage_tick')
+  starts.length = 0
+  uploads = 0
+  interruptUpload = true
+  await p.evaluate(() => sessionStorage.removeItem('nep:receipt-v1'))
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await p.locator('.call button.primary').click()
+  await d.locator('input[aria-label="Choose photo"]').setInputFiles('public/img/b1.jpg')
+  await d.locator('.guidance img').waitFor()
+  await d.locator('.keepReceipt').click()
+  await d.locator('.consent input').check()
+  await d.getByRole('button', { name: /Try full outfit/ }).click()
+  for (
+    let n = 0;
+    n < 150 && !db.prepare("select count(*) n from jobs where state='preflight_retry'").get().n;
+    n++
+  )
+    await p.waitForTimeout(60)
+  assert.equal(db.prepare("select count(*) n from jobs where state='preflight_retry'").get().n, 1)
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  interruptUpload = false
+  await d.locator('.resumePreview select').selectOption('1')
+  await d.locator('.releaseUnused').click()
+  await d.locator('.cancelled').waitFor()
+  assert.equal(
+    db.prepare("select count(*) n from outfit_limits where item_hash='not-dispatched'").get().n,
+    1,
+  )
+  await d.locator('.resumePreview button.primary').click()
+  await d.locator('.resumeRest').click()
+  assert.deepEqual(starts, ['b1'])
+  assert.ok(await d.locator('button.primary.wide').last().isDisabled())
+  await d.locator('.consent input').check()
+  await d.locator('button.primary.wide').last().click()
+  await d.locator('a[download^=nep-clothsy]').waitFor({ timeout: 16000 })
+  assert.deepEqual(starts, ['b1', 't1'])
+  console.log(
+    'PASS unsent top after upload interruption, cancelled binding and resumed once with consent, no second bottom',
   )
   assert.deepEqual(errors, [])
   console.log(

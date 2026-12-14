@@ -46,7 +46,7 @@ If inventory changes, provide stockEvents plus an independently reconciled total
 
 The operator signs sizingVersion from scripts/merchant-decision.mjs together with the submission digest, decision and quantities. SKU, brand, price, unit, fit, category, label order and measurement rows must match the reviewed catalogue version. A changed chart requires separate onboarding. The signed inventory and movement ledger remains independent of these sizing checks.
 
-Supply plan.decidedAt in the same time units as exposed. For a legacy record with no decision timestamp the tool uses exposure. It counts a retained size only if it was available at that decision and bought at or after it. The timeline evaluates simultaneous decisions before sales, and simultaneous replenishments after sales. Rows with invalid dates fail. Offline checks do not verify the origin of partner assertions or provide real-time reservations.
+Every plan needs an explicit plan.decidedAt in the same time units as exposed. A missing decision timestamp fails validation. A pre-decision order contributes to overall realized margin but cannot prove later plan adoption. It counts a retained size only if it was available at that decision and bought at or after it. The timeline evaluates simultaneous decisions before sales, and simultaneous replenishments after sales. Rows with invalid dates fail. Offline checks do not verify the origin of partner assertions or provide real-time reservations.
 
 ## Sales outside the enrolled population
 
