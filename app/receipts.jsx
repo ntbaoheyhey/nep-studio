@@ -6,7 +6,7 @@ import { Sheet } from './ui'
 import { errorText } from './forms'
 
 // Mounted once. A reload never sends a request or replays the unstarted suffix.
-export function ReceiptRecovery({ t, erase }) {
+export function ReceiptRecovery({ t, erase, reloadMode }) {
   const [rows, setRows] = useState([])
   const [at, choose] = useState(0)
   const [working, loading] = useState(false)
@@ -14,6 +14,7 @@ export function ReceiptRecovery({ t, erase }) {
   const [accepted, approve] = useState(false)
   const [image, show] = useState(null)
   const controller = useRef(null)
+  const [released, markReleased] = useState({})
   const row = rows[at]
   function reset() {
     controller.current?.abort()
@@ -59,6 +60,33 @@ export function ReceiptRecovery({ t, erase }) {
   }, [rows, row])
   if (!row) return null
   const replay = issue === 'BILLING_UNKNOWN'
+  async function cancelUnused() {
+    if (working || controller.current || !validReceipts([row]).length) return
+    const abort = new AbortController()
+    controller.current = abort
+    loading(true)
+    const { run, count, index } = row
+    try {
+      const res = await post(
+        'release',
+        null,
+        { 'x-chain': JSON.stringify({ run, index, count }), 'x-unused-only': 'yes' },
+        abort.signal,
+      )
+      if (!res.ok || !(await res.json()).released) throw Error('NETWORK')
+      if (!abort.signal.aborted) {
+        markReleased((old) => ({ ...old, [run]: true }))
+        reloadMode()
+      }
+    } catch {
+      if (!abort.signal.aborted) markReleased((old) => ({ ...old, [run]: false }))
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null
+        loading(false)
+      }
+    }
+  }
   async function retrieve() {
     if (working || controller.current || (replay && !accepted)) return
     if (!validReceipts([row]).length) {
@@ -181,6 +209,33 @@ export function ReceiptRecovery({ t, erase }) {
             </button>
           </>
         )}
+        {row.index + 1 < row.count &&
+          (released[row.run] ? (
+            <p role="status" className="cancelled">
+              {t(
+                'Unused places released. Submitted steps are unchanged.',
+                'Đã trả chỗ chưa dùng. Bước đã gửi vẫn được giữ.',
+              )}
+            </p>
+          ) : (
+            <>
+              <button
+                className="secondary wide releaseUnused"
+                disabled={working}
+                onClick={cancelUnused}
+              >
+                {t('Cancel unstarted steps', 'Hủy các bước chưa gửi')}
+              </button>
+              {released[row.run] === false && (
+                <p role="alert">
+                  {t(
+                    'Could not release unused places. Try again.',
+                    'Chưa trả được chỗ trống. Hãy thử lại.',
+                  )}
+                </p>
+              )}
+            </>
+          ))}
         <button
           className="link wide"
           onClick={() => {

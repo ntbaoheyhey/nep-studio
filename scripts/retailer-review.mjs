@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createPublicKey, verify } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
-import { marginCheck } from './margin-check.mjs'
+import { inventoryVersion, marginCheck } from './margin-check.mjs'
 import { audit } from './pilot-audit.mjs'
 import { byId, catalog } from '../lib/catalog.mjs'
 function requireRow(ok, why) {
@@ -85,6 +85,57 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
     skus.set(k, item.units)
   }
   requireRow(skus.size === sum(catalog, (p) => p.chart.length), 'Incomplete frozen inventory')
+  // Audit stock chronologically, independently of the shopper ledger's row order.
+  // Stock from a return is sellable only after an explicit inspection event.
+  const adjustments = data.stockEvents ?? []
+  requireRow(Array.isArray(adjustments), 'Invalid inventory events')
+  if (adjustments.length || totals.stockEvents !== undefined)
+    requireRow(totals.stockEvents === adjustments.length, 'Inventory event count mismatch')
+  const activity = orders.map((row) => ({
+    at: row.purchasedAt,
+    k: key(row.sku, row.size),
+    delta: -1,
+  }))
+  const inspected = new Set(),
+    events = new Set(),
+    byLine = new Map(orders.map((row) => [row.line, row]))
+  const horizon = roster.reduce((max, row) => Math.max(max, row.closed), 0)
+  for (const e of adjustments) {
+    const k = key(e.sku, e.size)
+    requireRow(
+      skus.has(k) &&
+        e.approved === true &&
+        string(e.id) &&
+        !events.has(e.id) &&
+        Number.isSafeInteger(e.at) &&
+        e.at > (data.protocol?.fixedAt ?? 0) &&
+        e.at <= horizon &&
+        cents(e.units) &&
+        e.units > 0,
+      'Invalid inventory event',
+    )
+    events.add(e.id)
+    if (e.kind === 'restocked-return') {
+      const line = byLine.get(e.line)
+      requireRow(
+        e.units === 1 &&
+          line?.returned === true &&
+          key(line.sku, line.size) === k &&
+          e.at >= line.deliveredAt &&
+          e.at <= times.get(line.token)?.closed &&
+          !inspected.has(e.line),
+        'Unverified return restock',
+      )
+      inspected.add(e.line)
+    } else requireRow(e.kind === 'delivery' && e.line === undefined, 'Unknown movement type')
+    activity.push({ at: e.at, k, delta: e.units })
+  }
+  // A delivery must precede a sale. A tie cannot be used to rescue an oversale.
+  for (const { k, delta } of activity.sort((a, b) => a.at - b.at || a.delta - b.delta)) {
+    const n = skus.get(k) + delta
+    requireRow(cents(n), 'Missing or oversold SKU/size')
+    skus.set(k, n)
+  }
   const seen = new Set(),
     ledger = new Map(roster.map((row) => [row.token, { margin: 0, layers: 0, retained: new Set() }]))
   for (const row of orders) {
@@ -109,7 +160,6 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
         typeof returned === 'boolean',
       'Invalid units or refund',
     )
-    requireRow(skus.get(k) > 0, 'Missing or oversold SKU/size')
     const buyer = times.get(token)
     requireRow(
       Number.isFinite(row.purchasedAt) &&
@@ -120,7 +170,6 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
       'Unobserved purchase or return window still open',
     )
     seen.add(line)
-    skus.set(k, skus.get(k) - 1)
     person.margin += saleCents - refundCents - costCents - shippingCents - returnCostCents
     if (!returned) person.retained.add(k)
   }
@@ -172,6 +221,8 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
           : 'inconclusive'
   return {
     authenticated,
+    inventoryVersion: inventoryVersion(stock),
+    inventoryEvents: events.size,
     enrollment,
     billed,
     orders: orders.length,

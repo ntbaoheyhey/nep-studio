@@ -271,6 +271,8 @@ export default function Home() {
   }
   function choose(k) {
     D({
+      body,
+      owned,
       first: k,
       second: '',
       repeat: false,
@@ -431,7 +433,7 @@ export default function Home() {
     ) : null
   return (
     <>
-      <ReceiptRecovery t={t} erase={erase} />
+      <ReceiptRecovery t={t} erase={erase} reloadMode={load} />
       <Storefront
         shopBag={shopBag}
         inStudio={inStudio}
@@ -728,7 +730,7 @@ export default function Home() {
           {modal === 'catalog' && (
             <Catalog
               t={t}
-              q={{ ...q, ...draft, owned }}
+              q={draft.first ? { ...draft, body: draft.body || body, owned } : q}
               side={side}
               ids={ids}
               swap={swap}

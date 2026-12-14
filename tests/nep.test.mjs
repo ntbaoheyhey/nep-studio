@@ -1051,3 +1051,28 @@ test('Exclusions still work when a product precedes the category words', () => {
     assert.deepEqual(q.exclude, ['t2'])
   }
 })
+test('A red, skirt and named product prohibition never turns into an instruction to wear one', () => {
+  for (const input of [
+    'Office then dinner, no red or skirts',
+    'Đi làm rồi ăn tối, không màu đỏ hoặc chân váy',
+    'Office then dinner, no skirts or red',
+    'Công sở rồi hẹn tối, không chân váy hoặc màu đỏ',
+    'Office to dinner, no red or skirts or Poplin shirt',
+    'Đi làm rồi ăn tối, không màu đỏ hoặc chân váy hoặc sơ mi poplin',
+  ]) {
+    const q = parse(input),
+      opts = plan(q).options
+    assert.ok(q.onlyPants, input)
+    assert.ok(q.avoid.includes('Poppy') && q.avoid.includes('Merlot'), input)
+    assert.ok(
+      opts.length &&
+        opts.every((opt) =>
+          [...opt.a, ...opt.b].every(
+            (id) => !byId[id].en.includes('skirt') && !q.avoid.includes(byId[id].color),
+          ),
+        ),
+      input,
+    )
+    if (/poplin/i.test(input)) assert.ok(opts.every((opt) => ![...opt.a, ...opt.b].includes('t2')))
+  }
+})

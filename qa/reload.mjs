@@ -152,6 +152,33 @@ try {
     await p.waitForTimeout(45)
   assert.equal(db.prepare('select count(*) n from jobs where upstream is not null').get().n, 0)
   assert.equal(db.prepare("select count(*) n from jobs where pool='public'").get().n, 2)
+  // Independent fixture. Reload after the first acceptance, before polling or sending the top.
+  db.exec('DELETE FROM jobs;DELETE FROM outfit_limits;DELETE FROM usage_tick')
+  starts.length = 0
+  uploads = 0
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await p.locator('.call button.primary').click()
+  await d.locator('input[aria-label="Choose photo"]').setInputFiles('public/img/b1.jpg')
+  await d.locator('.guidance img').waitFor()
+  await d.locator('.keepReceipt').click()
+  await d.locator('.reviewEach').click()
+  await d.locator('.consent input').check()
+  await d.getByRole('button', { name: /Try full outfit/ }).click()
+  for (let i = 0; i < 80 && starts.length === 0; i++) await p.waitForTimeout(50)
+  assert.deepEqual(starts, ['b1'])
+  assert.equal(db.prepare("select count(*) n from jobs where state='held'").get().n, 1)
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await d.locator('.releaseUnused').click()
+  await d.locator('.cancelled').waitFor()
+  assert.equal(db.prepare("select count(*) n from jobs where state='held'").get().n, 0)
+  assert.equal(db.prepare("select count(*) n from jobs where pool='public'").get().n, 1)
+  await d.locator('.resumePreview button.primary').click()
+  await d.locator('a[download]').waitFor()
+  assert.deepEqual(starts, ['b1'])
+  assert.equal(uploads, 1)
+  console.log(
+    'PASS interrupted first step, one unstarted hold explicitly released on reload, original step still retrievable',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'PASS browser + handler + SQLite, reload after b1 then t1 accepted with 0 public places, original t1 bytes recovered, exactly two mocked uploads and creates, unlink preserves spend',

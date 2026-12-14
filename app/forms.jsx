@@ -123,6 +123,7 @@ export function Try({
   ids: clothes,
   personal = [],
   shopping = false,
+  reviewOnly = false,
   onFinish,
   onFreePair,
   onBag,
@@ -209,6 +210,7 @@ export function Try({
   const retry =
     refund && refund.entry === prefix(queue, completed.length + 1) && !recovering && limit > 0
   const canRun =
+    (!reviewOnly || recovering) &&
     (!retry || retryConfirmed) &&
     deletion !== 'pending' &&
     photo &&
@@ -991,7 +993,15 @@ export function Try({
           {t('AI preview offline', 'Tạm ngưng thử AI')}
         </button>
       )}
-      {result && shopping && onBag && (
+      {reviewOnly && (
+        <p role="status" className="warning">
+          {t(
+            'You can view this image. Resolve the dress code conflict in your wardrobe before buying.',
+            'Bạn có thể xem ảnh này. Hãy xử lý xung đột trang phục trong tủ đồ trước khi mua.',
+          )}
+        </p>
+      )}
+      {result && shopping && onBag && !reviewOnly && (
         <button className="primary wide" onClick={onBag}>
           {t('Add to bag', 'Thêm vào giỏ')}
         </button>
@@ -1001,7 +1011,11 @@ export function Try({
           className={shopping && onBag ? 'link wide' : 'primary wide'}
           onClick={() => (shopping ? onFinish() : open('compare'))}
         >
-          {shopping ? t('Return to product', 'Về sản phẩm') : t('Compare looks', 'So sánh')}
+          {reviewOnly
+            ? t('Back to wardrobe', 'Về tủ đồ')
+            : shopping
+              ? t('Return to product', 'Về sản phẩm')
+              : t('Compare looks', 'So sánh')}
         </button>
       )}
       {photo && (

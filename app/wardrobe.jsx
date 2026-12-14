@@ -71,6 +71,7 @@ function note(t, p, group) {
 // A second outfit can use the identical first two rendered layers.
 function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
   const { first, second, day, night, blocked, setBlocked, checks, conflicts, layer, base } = schedule
+  const { coatFirst, wearFirst } = schedule
   if (!schedule.active)
     return conflicts.length > 0 ? (
       <div className="warning" role="alert">
@@ -100,9 +101,10 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
       </div>
       <div className="dayColumns">
         {[first, second].map((key, i) => {
-          const pair = i ? alternatives : base
+          const withCoat = coatFirst ? i === 0 : i === 1
+          const pair = withCoat ? alternatives : base
           const current = items.length === pair.length && pair.every((x) => items.includes(x))
-          const result = cache[prefix(queue, i + 2)]?.src
+          const result = cache[prefix(queue, withCoat ? 3 : 2)]?.src
           return (
             <div key={i}>
               <select
@@ -140,9 +142,12 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
                 <b>
                   {result
                     ? t('AI preview', 'Ảnh AI')
-                    : i
-                      ? t('Add ', 'Thêm ') + t(layer.en, layer.vi).toLowerCase()
-                      : t('Base look', 'Bộ đầu')}
+                    : withCoat
+                      ? (coatFirst ? t('Wear ', 'Mặc ') : t('Add ', 'Thêm ')) +
+                        t(layer.en, layer.vi).toLowerCase()
+                      : coatFirst
+                        ? t('Remove ', 'Cởi ') + t(layer.en, layer.vi).toLowerCase()
+                        : t('Base look', 'Bộ đầu')}
                 </b>
               </button>
             </div>
@@ -201,17 +206,16 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
             )}
           </p>
           {conflicts.every((x) => x.piece.id === layer.id) &&
-            !blocked[layer.fingerprint + '|' + first] && (
+            !blocked[layer.fingerprint + '|' + (coatFirst ? second : first)] && (
               <button
                 type="button"
                 className="secondary wide"
                 onClick={() => {
-                  day(second)
-                  night(first)
+                  wearFirst(!coatFirst)
                 }}
               >
                 {t('Wear the layer for ', 'Mặc áo khoác cho dịp ') +
-                  t(...occasions[first]).toLowerCase()}
+                  t(...occasions[coatFirst ? second : first]).toLowerCase()}
               </button>
             )}
         </div>
@@ -249,9 +253,10 @@ export function OutfitBoard({
       items.includes(c.piece) &&
       (!schedule.active ||
         items.length === 2 ||
-        c.occasion === (items[0].category === 'outer' ? second : first)),
+        c.occasion === ((items[0].category === 'outer') !== schedule.coatFirst ? second : first)),
   )
   const scope = JSON.stringify([
+    schedule.coatFirst,
     first,
     second,
     items.map((x) => x.id),
@@ -450,6 +455,11 @@ export function OutfitBoard({
           </button>
         </section>
       )}
+      {remaining > 1 && mode.live && allowance === 1 && !recovering && (
+        <button className="secondary wide tryShopOnly" onClick={() => onTry([])}>
+          {t('Try the store piece only · 1 credit', 'Chỉ thử món cửa hàng · 1 lượt')}
+        </button>
+      )}
       {activeConflicts.length > 0 && (
         <label className="consent dressOverride">
           <input
@@ -472,7 +482,7 @@ export function OutfitBoard({
       <button
         className="primary wide"
         disabled={needsReview && !recovering && !image}
-        onClick={() => onTry(items)}
+        onClick={() => onTry(items, needsReview)}
       >
         <Camera />
         {recovering
@@ -508,6 +518,7 @@ export function Wardrobe({
   setDress: setBlocked,
   sampleEntry,
 }) {
+  const [coatFirst, wearFirst] = useState(false)
   const [first, day] = useState(p.occasions[0])
   const [second, night] = useState(p.occasions[1])
   const launched = useRef(false)
@@ -541,9 +552,14 @@ export function Wardrobe({
   const conflicts = checks.filter(
     (x) =>
       blocked[x.key] &&
-      (!active || x.occasion === second || (x.occasion === first && x.piece !== layer)),
+      (!active ||
+        (x.piece === layer
+          ? x.occasion === (coatFirst ? first : second)
+          : [first, second].includes(x.occasion))),
   )
   const schedule = {
+    coatFirst,
+    wearFirst,
     first,
     second,
     day,
@@ -599,8 +615,14 @@ export function Wardrobe({
     if (!sampleEntry || launched.current) return
     launched.current = true
     if (!owned.length) demo()
-    else if (owned.every((x) => x.sample) && validPair(p, parts)) pair(parts)
+    else if (owned.every((x) => x.sample) && validPair(p, parts)) pair(entrySet(parts))
   }, [sampleEntry])
+  function entrySet(list) {
+    // Let the free board show both schedules, with an affordable preview selected.
+    return sampleEntry && mode.live && Math.min(mode.available, mode.sessionRemaining ?? 6) === 2
+      ? list.filter((x) => x.category !== 'outer')
+      : list
+  }
   async function demo() {
     if (processing || owned.length) return
     prepare(true)
@@ -617,7 +639,7 @@ export function Wardrobe({
       if (!alive.current) return
       const list = example.map((x) => ({ ...x, thumb: URL.createObjectURL(x.file) }))
       save(list)
-      pair(list)
+      pair(entrySet(list))
     } catch {
       if (alive.current) fail('SAMPLE')
     } finally {

@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
 
 // Freeze the terms before collecting outcomes. Keep the digest outside the ledger.
+export function inventoryVersion(rows) {
+  const entries = rows
+    .map(({ sku, size, units, priceVnd }) => [sku, size, units, priceVnd])
+    .sort((a, b) =>
+      JSON.stringify(a) < JSON.stringify(b) ? -1 : JSON.stringify(a) > JSON.stringify(b) ? 1 : 0,
+    )
+  return createHash('sha256').update(JSON.stringify(entries)).digest('hex')
+}
 export function protocolDigest(data) {
   const {
     seed,
@@ -24,9 +32,10 @@ export function protocolDigest(data) {
     protocol?.ceilingCents,
     protocol?.effectCents,
     protocol?.fixedAt,
+    inventoryVersion(data.stock),
   ]
   return createHash('sha256')
-    .update(JSON.stringify(['nep-fixed-margin-v1', ...terms]))
+    .update(JSON.stringify(['nep-fixed-margin-v2', ...terms]))
     .digest('hex')
 }
 

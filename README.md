@@ -4,7 +4,7 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 [Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Wardrobe pairing](docs/SHOP.md) · [Open Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
-[Current 26s walkthrough · Vietnamese, simulated camera](docs/wardrobe-navigation.mp4) · [English walkthrough · 2m 08s](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
+[Current 28s walkthrough · Vietnamese, simulated camera](docs/wardrobe-navigation.mp4) · [English walkthrough · 2m 09s](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
 
 ![Nếp on mobile, with shopping, styling, a simulated camera and two wardrobe choices](docs/screenshots/shop/navigation.jpg)
 
@@ -12,7 +12,7 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 ## Try without credits
 
-Tap **Free sample wardrobe** on the product grid for two outfits built around one 390,000 ₫ top. Viewing the combinations costs no credits. A new three-layer AI preview needs three. To use your own clothes, choose the ribbed knit tank and **Pair with my clothes**. Add one or two garment photos and choose each type to compare the local combinations. The bag counts only new products. All stores are illustrative. See the [shopping walkthrough](docs/SHOP.md).
+Tap **Free sample wardrobe** on the product grid for two outfits built around one 390,000 ₫ top. Viewing the combinations costs no credits. A new three-layer AI preview needs three. At two available places, the sample starts with the affordable pair. Move the coat between appointments without swapping the dates. To use your own clothes, choose the ribbed knit tank and **Pair with my clothes**. Add one or two garment photos and choose each type to compare the local combinations. The bag counts only new products. All stores are illustrative. See the [shopping walkthrough](docs/SHOP.md).
 
 In Studio, switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
 

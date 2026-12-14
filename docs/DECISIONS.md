@@ -14,3 +14,7 @@
 10. Add optional tab-scoped receipts for the latest six dispatched positions, each expiring after 30 minutes. An accepted job can be polled with the original session at zero fresh capacity. A receipt never stores an image, product, provider ID, access code, profile or message. Refreshing does not resume later submissions.
 11. A confirmed failed job has a distinct, deterministic successor only after renewed permission. An uncertain outcome keeps its previous provider identity and reservation. A completed result still uses the original bytes.
 12. Keep dress-code exclusions with the personal garment. Changing the pairing clears permission to ignore them. Show the free comparison and the three-layer cost on the shop entry.
+13. A jacket constraint can move the layer from evening to morning while the calendar stays fixed. Schedule, queue order and selected outfit are distinct. The queue always builds the base before the jacket. Cached downloads remain available when a warning blocks the buy action.
+14. With two public places available, show a top and jeans on entry, alongside a free two-occasion comparison. Three new layers need three places. With a single place, the shop item alone is available. No capacity setting changes.
+15. Use a complete planner draft across screens. Clearing filters removes the original budget and exclusions even after returning from the catalogue.
+16. After a reload the user may release unstarted holds separately. This operation touches only held rows. Accepted and uncertain jobs stay accounted for.

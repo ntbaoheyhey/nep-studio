@@ -974,3 +974,13 @@ html:has(.navDialog[open]) {
     font-size: 0.69rem;
   }
 }
+
+.previewTotal {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--dim);
+  margin-top: 2px;
+}
+.tryShopOnly {
+  margin-block: 6px;
+}

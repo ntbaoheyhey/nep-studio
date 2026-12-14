@@ -264,6 +264,7 @@ export default function Storefront({
   const { cart, updateBag, drawer, show } = shopBag
   const quick = useRef('')
   const [dress, setDress] = useState({})
+  const [reviewOnly, setReviewOnly] = useState(false)
   const [sampleEntry, showSample] = useState(false)
   useEffect(() => {
     if (!wardrobe) showSample(false)
@@ -293,6 +294,7 @@ export default function Storefront({
   const wardrobe = part === 'wardrobe' && !!p
   const name = (x) => t(x.en, x.vi)
   const intro = modeSummary(trial.mode)
+  const room = trial.mode.live ? Math.min(trial.mode.available, trial.mode.sessionRemaining ?? 6) : 0
   const size = p ? selected[id] || advise(p, body).row?.label || '' : ''
   const advice = p ? advise(p, body) : null
   const outside = p ? outsideChart(p, body, size) : []
@@ -437,8 +439,9 @@ export default function Storefront({
     setSort('edit')
     toggleSearch(false)
   }
-  function startTry(mine) {
+  function startTry(mine, blocked = false) {
     if (busy) return
+    setReviewOnly(blocked)
     setPair(mine)
     load()
     show('render')
@@ -586,8 +589,19 @@ export default function Storefront({
                         <small>{t('Free sample wardrobe', 'Thử tủ đồ mẫu miễn phí')}</small>
                         <b>{t('Two looks · buy one top', 'Hai bộ · mua một áo')}</b>
                         <span>
-                          {money(byId.t1.price)} · {t('Full AI preview', 'Thử AI cả bộ')} ·{' '}
-                          {t('3 credits', '3 lượt')}
+                          {money(byId.t1.price)} ·{' '}
+                          {room === 2
+                            ? t('Top + jeans · 2 credits', 'Áo + jean · 2 lượt')
+                            : room === 1
+                              ? t('Top only · 1 credit', 'Chỉ áo · 1 lượt')
+                              : room === 0
+                                ? t('No photo needed', 'Không cần ảnh')
+                                : t('Full preview · 3 credits', 'Cả bộ · 3 lượt')}
+                          {room > 0 && room < 3 && (
+                            <span className="previewTotal">
+                              {t('All three pieces need 3 credits', 'Cả ba món cần 3 lượt')}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </button>
@@ -1175,7 +1189,8 @@ export default function Storefront({
                                   const into = others.find(
                                     (item) => item.sku === it.id && item.size === row.label,
                                   )
-                                  const blocked = row.units < x.qty + (into?.qty || 0)
+                                  const blocked =
+                                    availableUnits(it, row.label) < x.qty + (into?.qty || 0)
                                   return (
                                     <option
                                       key={row.label}
@@ -1265,8 +1280,10 @@ export default function Storefront({
                     close()
                     if (!wardrobe) open('wardrobe/' + id)
                   }}
-                  onFinish={finish}
+                  onFinish={reviewOnly ? close : finish}
+                  reviewOnly={reviewOnly}
                   onBag={
+                    !reviewOnly &&
                     size &&
                     !needsConfirmation &&
                     (cart.find((x) => x.sku === id && x.size === size)?.qty || 0) <

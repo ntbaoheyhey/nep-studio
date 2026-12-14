@@ -531,7 +531,9 @@ export function reason(t, r) {
   )
 }
 export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
-  const [f, setF] = useState({ ...q, ...draft })
+  const [f, setF] = useState(
+    draft.first ? { ...draft, body: draft.body || q.body, owned: q.owned } : q,
+  )
   const [text, setText] = useState('')
   const [messages, setMessages] = useState([])
   const latest = useRef(null)
@@ -670,7 +672,8 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         value={asked ? '' : f.first}
         set={(k) => {
           setAsked(false)
-          change({ first: k, second: f.second === k ? '' : f.second })
+          if (k === f.second) setF(reversePlan(f))
+          else change({ first: k })
         }}
       />
       <h3>

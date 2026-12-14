@@ -38,3 +38,10 @@ test('Unavailable sizes cannot be suggested or purchased and an owned garment ha
   assert.equal(plan({ first: p.occasions[0], body, pins: [p.id] }).options.length, 0)
   assert.equal(availableUnits(byId.t2, 'M'), 2)
 })
+test('Inventory preserves large quantities, the individual cart still has a nine-unit ceiling', async () => {
+  const { stockUnits } = await import('../lib/stock.mjs')
+  const map = approvedStock([{ sku: 't1', size: 'L', units: 73, approved: true }], ['t1'], ['L'])
+  const item = { chart: [{ label: 'L', units: map.get('t1/L') }] }
+  assert.equal(stockUnits(item, 'L'), 73)
+  assert.equal(availableUnits(item, 'L'), 9)
+})

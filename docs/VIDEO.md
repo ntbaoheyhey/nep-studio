@@ -1,6 +1,6 @@
 # Demo script · Nếp
 
-The [English walkthrough](walkthrough.mp4) runs for about 2 minutes 8 seconds. It shows the web app at an emulated 390 × 844 viewport. The test allowance is simulated and personal submissions are blocked. The reported live times come from the [separate two-step observation](observed-run.txt). There is no claim of visual fidelity from those times. A [short Vietnamese clip](wardrobe-navigation.mp4) shows the wardrobe with a simulated camera.
+The [English walkthrough](walkthrough.mp4) runs for about 2 minutes 9 seconds. It shows the web app at an emulated 390 × 844 viewport. The test allowance is simulated and personal submissions are blocked. The reported live times come from the [separate two-step observation](observed-run.txt). There is no claim of visual fidelity from those times. A [short Vietnamese clip](wardrobe-navigation.mp4) shows the wardrobe with a simulated camera.
 
 | Approx. time | Section | On-screen copy |
 | --- | --- | --- |

@@ -114,3 +114,50 @@ test('Explicit null means unlimited spend and only an omitted or malformed budge
     assert.equal(r.validRetainedRate, budget === null || budget === 2000000 ? 1 / r.n : 0)
   }
 })
+test('Signed inventory supports a tenth sale only after a delivery, plus a single checked return', async () => {
+  const x = sample()
+  const { protocolDigest, inventoryVersion } = await import('../scripts/margin-check.mjs')
+  const { generateKeyPairSync, sign } = await import('node:crypto')
+  const { attributionBytes } = await import('../scripts/retailer-review.mjs')
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const key = publicKey.export({ type: 'spki', format: 'pem' })
+  const source = x.orders[0]
+  const version = inventoryVersion(x.stock)
+  x.stock.reverse()
+  assert.equal(inventoryVersion(x.stock), version)
+  const frozen = protocolDigest(x)
+  x.stock[0].units++
+  assert.notEqual(protocolDigest(x), frozen)
+  x.stock[0].units--
+  for (let i = 0; i < 8; i++) {
+    x.orders.push({ ...source, line: 'extra-' + i, purchasedAt: 200 + i })
+    x.totals.salesCents += source.saleCents
+    x.totals.merchandiseCents += source.costCents
+    x.totals.fulfillmentCents += source.shippingCents
+    x.totals.lines++
+  }
+  assert.throws(() => reconcile(x), /oversold/)
+  x.stockEvents = [
+    { id: 'supply', approved: true, kind: 'delivery', sku: 'b1', size: 'S', units: 1, at: 210 },
+  ]
+  x.totals.stockEvents = 1
+  assert.throws(() => reconcile(x), /oversold/)
+  x.stockEvents[0].at = 130
+  assert.equal(reconcile(x).inventoryEvents, 1)
+  x.stockEvents[0] = { ...x.stockEvents[0], kind: 'restocked-return', line: 'order-3' }
+  assert.throws(() => reconcile(x), /Unverified/)
+  x.stockEvents[0].at = 90000000
+  x.orders.at(-1).purchasedAt = 90000001
+  x.orders.at(-1).deliveredAt = 90000002
+  x.roster[0].closed += 86400000
+  x.synthetic = false
+  const signed = () => {
+    x.signature = sign(null, attributionBytes(x), privateKey).toString('base64')
+    return reconcile(x, key)
+  }
+  assert.equal(signed().inventoryVersion, version)
+  x.stockEvents.push({ ...x.stockEvents[0], id: 'second' })
+  x.totals.stockEvents++
+  assert.throws(() => reconcile(x, key), /Unauthenticated/)
+  assert.throws(signed, /Unverified/)
+})
