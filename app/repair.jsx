@@ -14,30 +14,42 @@ export function Repair({ t, look, q, ranked, accept, recovery, more, measure }) 
       <small>
         <CircleAlert />
         {r.wrong.length
-          ? t('Size mismatch', 'Chưa khớp số đo')
+          ? r.evidence.every((e) => e.unavailable)
+            ? t('Matching size sold out', 'Cỡ phù hợp đã hết hàng')
+            : t('Size mismatch', 'Chưa khớp số đo')
           : t('Over budget', 'Vượt ngân sách') + ' · ' + money(r.short)}
       </small>
-      {r.evidence.map((e) => (
-        <p key={e.id}>
-          {item(e.id)} · {t('Closest size', 'Cỡ gần nhất')} {e.label}.{' '}
-          {e.errors
-            .map(
-              (x) =>
-                t(...labels[x.k]) +
-                ' ' +
-                x.value +
-                ' cm · ' +
-                Number(x.miss.toFixed(1)) +
-                ' cm ' +
-                (x.value < x.low ? t('below', 'dưới') : t('above', 'trên')) +
-                ' ' +
-                (x.value < x.low ? x.low : x.high) +
-                ' cm',
-            )
-            .join(' · ')}
-          .
-        </p>
-      ))}
+      {r.evidence.map((e) =>
+        e.unavailable ? (
+          <p key={e.id}>
+            {item(e.id)} ·{' '}
+            {t(
+              'No matching size is available. Choose an alternative or mark this piece as owned.',
+              'Không còn cỡ phù hợp. Chọn món thay thế hoặc đánh dấu đã có món này.',
+            )}
+          </p>
+        ) : (
+          <p key={e.id}>
+            {item(e.id)} · {t('Closest size', 'Cỡ gần nhất')} {e.label}.{' '}
+            {e.errors
+              .map(
+                (x) =>
+                  t(...labels[x.k]) +
+                  ' ' +
+                  x.value +
+                  ' cm · ' +
+                  Number(x.miss.toFixed(1)) +
+                  ' cm ' +
+                  (x.value < x.low ? t('below', 'dưới') : t('above', 'trên')) +
+                  ' ' +
+                  (x.value < x.low ? x.low : x.high) +
+                  ' cm',
+              )
+              .join(' · ')}
+            .
+          </p>
+        ),
+      )}
       {r.locked.length > 0 && (
         <p>
           {t('Unpin to replace', 'Bỏ ghim để thay')} · {r.locked.map(item).join(', ')}

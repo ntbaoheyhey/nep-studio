@@ -125,6 +125,7 @@ export function Try({
   shopping = false,
   reviewOnly = false,
   continuation = false,
+  refundedStep = null,
   onFinish,
   onFreePair,
   onBag,
@@ -162,7 +163,9 @@ export function Try({
   const [checkEach, toggleCheck] = useState(false)
   const [keepReceipt, optIn] = useState(false)
   const [storageFailed, warnStorage] = useState(false)
-  const [refund, allowRetry] = useState(null)
+  const [refund, allowRetry] = useState(
+    refundedStep ? { entry: clothes[0], token: refundedStep } : null,
+  )
   const [retryConfirmed, approveRetry] = useState(false)
   const [waitingForUser, waitForUser] = useState(false)
   const decision = useRef(null)

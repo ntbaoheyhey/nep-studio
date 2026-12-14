@@ -77,6 +77,9 @@ export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
   }, [rows, row, next])
   if (!row) return null
   const replay = issue === 'BILLING_UNKNOWN'
+  const previous = rows.findIndex(
+    (x) => x.run === row.run && x.index === row.index - 1 && x.tail?.length,
+  )
   async function cancelUnused() {
     if (working || controller.current || !validReceipts([row]).length) return
     const abort = new AbortController()
@@ -134,11 +137,13 @@ export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
         const data = await response.json()
         if (!response.ok || !data.key) throw Error(data.code || 'BILLING_UNKNOWN')
       }
-      let canResume = false
+      let canResume = false,
+        refundKey = null
       const pollOnly = async (path, body, headers, signal) => {
         if (path !== 'poll' || body) throw Error('INVALID_JOB')
         const r = await post('poll', null, headers, signal)
         canResume = !!row.tail && r.ok && r.headers.get('x-nep-can-resume') === '1'
+        if (canResume) refundKey = r.headers.get('x-nep-refunded-step')
         return r
       }
       const file = await runLayer(null, null, '', abort.signal, () => {}, pollOnly, undefined, null, {
@@ -146,7 +151,13 @@ export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
       })
       abort.signal.throwIfAborted()
       if (!validReceipts([row]).length) throw Error('EXPIRED')
-      show({ file, canResume, url: URL.createObjectURL(file), ext: file.type.split('/')[1] || 'jpg' })
+      show({
+        file,
+        canResume,
+        refundKey,
+        url: URL.createObjectURL(file),
+        ext: file.type.split('/')[1] || 'jpg',
+      })
     } catch (err) {
       if (!abort.signal.aborted) fail(err.message)
     } finally {
@@ -186,6 +197,7 @@ export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
         <Try
           {...{ t, mode, reloadMode, code, setCode, refresh }}
           continuation
+          refundedStep={image.refundKey}
           shopping
           ids={row.tail}
           photo={next}
@@ -250,6 +262,17 @@ export function ReceiptRecovery({ t, erase, reloadMode, mode }) {
         ) : (
           <>
             {issue && <p role="alert">{errorText(t, issue)}</p>}
+            {previous >= 0 && ['REJECTED', 'EXPIRED'].includes(issue) && (
+              <button
+                className="secondary wide previousStep"
+                onClick={() => {
+                  reset()
+                  choose(previous)
+                }}
+              >
+                {t('Return to the last completed step', 'Về bước đã hoàn tất')}
+              </button>
+            )}
             {replay && (
               <label className="consent">
                 <input

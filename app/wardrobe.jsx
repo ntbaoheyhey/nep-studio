@@ -334,6 +334,21 @@ export function OutfitBoard({
           )}
         </span>
       </div>
+      <div className="pairTotals" role="status">
+        <strong>{money(p.price)}</strong>
+        <span>
+          {!remaining
+            ? t('Image ready', 'Đã có ảnh')
+            : recovering
+              ? t('Retrieve · no new credits', 'Lấy lại · 0 lượt mới')
+              : !mode.live
+                ? t('Free comparison', 'Phối miễn phí')
+                : t('AI preview · ', 'Thử ảnh · ') +
+                  remaining +
+                  ' ' +
+                  t(remaining === 1 ? 'credit' : 'credits', 'lượt')}
+        </span>
+      </div>
       {alternatives.length === 2 && alternatives.every((v) => validPair(p, [v])) && (
         <div
           className="pairChoices"

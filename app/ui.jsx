@@ -624,6 +624,13 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
       next.noOuter || (next.layer === 'off' && next.nextLayer === 'off')
         ? t('No jacket', 'Không áo khoác')
         : '',
+      ...[next.first, next.second]
+        .filter(Boolean)
+        .flatMap((date) =>
+          (next.excludeByOccasion?.[date] || []).map(
+            (id) => t(...occasions[date]) + ' · ' + t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi),
+          ),
+        ),
       ...(next.exclude || []).map((id) => t('Skip ', 'Bỏ ') + t(byId[id].en, byId[id].vi)),
     ]
       .filter(Boolean)
@@ -817,6 +824,25 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         <button className="link wide" onClick={() => change({ repeat: false })}>
           {t('Switch to one change', 'Chuyển về đổi một món')}
         </button>
+      )}
+      {[f.first, f.second].filter(Boolean).flatMap((date) =>
+        (f.excludeByOccasion?.[date] || []).map((id) => (
+          <button
+            className="chip"
+            key={date + id}
+            onClick={() =>
+              change({
+                excludeByOccasion: {
+                  ...f.excludeByOccasion,
+                  [date]: f.excludeByOccasion[date].filter((x) => x !== id),
+                },
+              })
+            }
+          >
+            {t(...occasions[date])} · {t('Skip ', 'Bỏ ')}
+            {t(byId[id].en, byId[id].vi)} <X />
+          </button>
+        )),
       )}
       {f.exclude?.map((id) => (
         <button

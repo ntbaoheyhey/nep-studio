@@ -38,7 +38,8 @@ const p = await ctxBrowser.newPage({
 const sid = crypto.randomUUID(),
   starts = [],
   errors = []
-let bottomFile = 'b1',
+let rejectTop = false,
+  bottomFile = 'b1',
   lastBody = null,
   uploads = 0,
   topReady = false,
@@ -55,6 +56,7 @@ const renderer = async (url, opts) => {
   }
   if (url.endsWith('/tryons/t1') || url.endsWith('/tryons/b1')) {
     polls++
+    if (rejectTop && url.endsWith('/t1')) return Response.json({ status: 'failed' })
     const id = url.split('/').pop()
     return Response.json({ status: 'success', resultUrl: 'https://example.invalid/' + id })
   }
@@ -209,6 +211,41 @@ try {
   )
   console.log(
     'PASS interrupted first step, one unstarted hold explicitly released on reload, original step still retrievable',
+  )
+  // New fixture: a confirmed failed second job must not invalidate the first receipt.
+  db.exec('DELETE FROM jobs;DELETE FROM outfit_limits;DELETE FROM usage_tick')
+  starts.length = 0
+  uploads = 0
+  rejectTop = true
+  await p.evaluate(() => sessionStorage.removeItem('nep:receipt-v1'))
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await p.locator('.call button.primary').click()
+  await d.locator('input[aria-label="Choose photo"]').setInputFiles('public/img/b1.jpg')
+  await d.locator('.guidance img').waitFor()
+  await d.locator('.keepReceipt').click()
+  await d.locator('.consent input').check()
+  await d.getByRole('button', { name: /Try full outfit/ }).click()
+  await d.locator('.refundAction').waitFor({ timeout: 18000 })
+  assert.deepEqual(starts, ['b1', 't1'])
+  rejectTop = false
+  await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+  await d.locator('.resumePreview button.primary').click()
+  await d.locator('.previousStep').click()
+  await d.locator('.releaseUnused').click()
+  await d.locator('.cancelled').waitFor()
+  await d.locator('.resumePreview button.primary').click()
+  await d.locator('.resumeRest').click()
+  await d.locator('.consent:not(.refundAction) input').check()
+  const launch = d.locator('button.primary.wide').last()
+  assert.equal(await launch.isDisabled(), true)
+  await d.locator('.refundAction input').check()
+  await launch.click()
+  await d.locator('a[download^=nep-clothsy]').waitFor({ timeout: 16000 })
+  assert.deepEqual(starts, ['b1', 't1', 't1'])
+  assert.equal(db.prepare("select count(*) n from jobs where pool='public'").get().n, 2)
+  assert.equal(db.prepare("select count(*) n from jobs where pool='refunded'").get().n, 1)
+  console.log(
+    'PASS failed top after a completed bottom, reload, renewed permission, one replacement top, no duplicate bottom',
   )
   assert.deepEqual(errors, [])
   console.log(

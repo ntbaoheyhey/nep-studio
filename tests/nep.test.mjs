@@ -1161,3 +1161,76 @@ test('Two attempts on the same SKU keep separate bytes and can only resume the a
   assert.equal(wrong.headers.has('x-nep-can-resume'), false)
   assert.equal(i, 2)
 })
+test('Explicit date-scoped exclusions preserve positive pins, order and saved constraints in either language', async () => {
+  const { reversePlan, amendPlan, editPlan } = await import('../lib/engine.mjs')
+  const { snapshotPlan } = await import('../lib/saved-plan.mjs')
+  for (const instruction of [
+    'Office with Poplin shirt, dinner without Poplin shirt',
+    'Công sở mặc sơ mi poplin, hẹn tối không mặc sơ mi poplin',
+    'Dinner without Poplin shirt, office with Poplin shirt',
+    'Hẹn tối không mặc sơ mi poplin, công sở mặc sơ mi poplin',
+  ]) {
+    const q = amendPlan({}, parse(instruction))
+    assert.deepEqual(q.excludeByOccasion, { dinner: ['t2'] }, instruction)
+    for (const f of [q, reversePlan(q)]) {
+      const r = plan(f)
+      assert.ok(
+        r.options.length &&
+          r.options.every(
+            (o) =>
+              o[f.first === 'work' ? 'a' : 'b'].includes('t2') &&
+              !o[f.first === 'work' ? 'b' : 'a'].includes('t2'),
+          ),
+        instruction,
+      )
+      const saved = snapshotPlan(r.options[0], f)
+      assert.deepEqual(saved.filters.excludeByOccasion, f.excludeByOccasion)
+    }
+  }
+  const q = parse('Office then dinner, Evening blazer for dinner, no skirts under 2m')
+  const change = editPlan(q, { side: 'b', swap: 'outer', pins: ['b4', 't1', 'o2'], pick: 'o2' })
+  assert.equal(change.blazerOnly, false)
+  assert.ok(plan(change).options.every((x) => x.b[2] === 'o2' && !x.a[2] && x.spend <= 2000000))
+  assert.ok(plan(change).options.length > 0)
+})
+test('A matching but depleted size is an inventory issue, with an in-stock suggested replacement', async () => {
+  const { recover } = await import('../lib/repair.mjs')
+  const q = { first: 'work', second: '', body: { chest: 76, waist: 58 } }
+  const r = recover({ first: 'work', second: '', a: ['b4', 't5'], b: [] }, q)
+  assert.ok(r.evidence.find((x) => x.id === 't5').unavailable)
+  assert.ok(r.changes.length > 0)
+  assert.ok(r.changes.every((c) => c.from === 't5' && c.fit.row.units > 0))
+})
+test('Prolonged full start window sends no portrait until the job can be accepted and uploads only once', async () => {
+  const DB = mockDB()
+  for (let i = 0; i < 12; i++)
+    await DB.prepare('INSERT INTO usage_tick VALUES(?,?)').bind('starts', Date.now()).run()
+  const calls = []
+  const origin = 'https://demo.example',
+    run = crypto.randomUUID()
+  const attempt = () =>
+    handle(
+      new Request(origin + '/api/start', {
+        method: 'POST',
+        headers: {
+          origin,
+          cookie: 'nep_sid=' + 'e'.repeat(36),
+          'x-nep': '1',
+          'x-consent': 'adult-rights-review90',
+          'x-item': 't1',
+          'x-chain': JSON.stringify({ run, index: 0, count: 1 }),
+        },
+        body: fs.readFileSync('public/img/b1.jpg'),
+      }),
+      { DB, CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 1 },
+      async (url) => {
+        calls.push(url.split('/').at(-1))
+        return Response.json({ id: 'ok' })
+      },
+    )
+  for (let i = 0; i < 5; i++) assert.equal((await attempt()).status, 202)
+  assert.deepEqual(calls, [])
+  await DB.prepare('DELETE FROM usage_tick').bind().run()
+  assert.equal((await attempt()).status, 200)
+  assert.deepEqual(calls, ['images', 'tryons'])
+})

@@ -63,7 +63,9 @@ function validBasket(r, available) {
       ![2, 3].includes(items.length) ||
       !items.every(
         (id, i) =>
-          byId[id]?.category === ['bottom', 'top', 'outer'][i] && byId[id].occasions.includes(oc),
+          !r.plan.excludeByOccasion?.[oc]?.includes(id) &&
+          byId[id]?.category === ['bottom', 'top', 'outer'][i] &&
+          byId[id].occasions.includes(oc),
       )
     )
       return false

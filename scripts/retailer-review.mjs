@@ -130,6 +130,37 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
     } else requireRow(e.kind === 'delivery' && e.line === undefined, 'Unknown movement type')
     activity.push({ at: e.at, k, delta: e.units })
   }
+  // Sales and losses outside the experiment affect stock but are never
+  // credited as participant purchases. Reconcile movements independently.
+  const external = data.externalDepletions ?? []
+  requireRow(Array.isArray(external), 'Invalid nonparticipant inventory')
+  if (external.length || totals.externalUnits !== undefined || totals.externalRows !== undefined) {
+    requireRow(
+      totals.externalRows === external.length &&
+        totals.externalUnits === sum(external, (e) => e.units),
+      'Reconcile nonparticipant depletion',
+    )
+  }
+  for (const e of external) {
+    const k = key(e.sku, e.size)
+    requireRow(
+      skus.has(k) &&
+        e.approved === true &&
+        string(e.id) &&
+        !events.has(e.id) &&
+        !byLine.has(e.id) &&
+        Number.isSafeInteger(e.at) &&
+        e.at > (data.protocol?.fixedAt ?? 0) &&
+        e.at <= horizon &&
+        cents(e.units) &&
+        e.units > 0 &&
+        !Object.hasOwn(e, 'token') &&
+        ['outside-sale', 'damage', 'transfer-out'].includes(e.kind),
+      'Invalid external depletion',
+    )
+    events.add(e.id)
+    activity.push({ at: e.at, k, delta: -e.units, priority: 0 })
+  }
   // Record only the requested sizes available when each shopper decided.
   // A simultaneous restock is not counted until after the decision and sale.
   const availability = new Map()
@@ -143,7 +174,9 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
     activity.push({ at, decision: row, delta: -2 })
   }
   // A delivery must precede a sale. A tie cannot be used to rescue an oversale.
-  for (const { k, delta, decision } of activity.sort((a, b) => a.at - b.at || a.delta - b.delta)) {
+  for (const { k, delta, decision } of activity.sort(
+    (a, b) => a.at - b.at || (a.priority ?? 1) - (b.priority ?? 1) || a.delta - b.delta,
+  )) {
     if (decision) {
       const requested = Object.entries(decision.plan.sizes ?? {}).map(([sku, size]) => key(sku, size))
       availability.set(decision.token, new Set(requested.filter((x) => skus.get(x) > 0)))
@@ -230,7 +263,12 @@ export function reconcile(data, merchantPublicKey = null, registeredDigest = nul
   const design = marginCheck(data, rows, registeredDigest)
   const interval = design?.intervalUSD
   const commercialSignal =
-    !interval || !authenticated || data.synthetic !== false
+    !interval ||
+    !authenticated ||
+    !Array.isArray(data.externalDepletions) ||
+    !Number.isSafeInteger(totals.externalUnits) ||
+    !Number.isSafeInteger(totals.externalRows) ||
+    data.synthetic !== false
       ? 'insufficient data'
       : interval[0] > feeUSDPerEligible
         ? 'above cost'

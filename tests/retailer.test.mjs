@@ -189,3 +189,33 @@ test('An opening stockout counts only if replenished before the actual decision 
   r.plan.decidedAt = r.exposed - 1
   assert.throws(() => reconcile(x), /decision time/)
 })
+test('Nonparticipants consume variant stock without changing pilot attribution or realized totals', () => {
+  const x = sample()
+  const avg = reconcile(x).results.ittMerchantBeforeFeeUSD.delta
+  const movement = {
+    id: 'pos-sale',
+    sku: 't2',
+    size: 'M',
+    at: 19,
+    approved: true,
+    units: 2,
+    kind: 'outside-sale',
+  }
+  x.externalDepletions = [movement]
+  x.totals.externalRows = 1
+  x.totals.externalUnits = 2
+  assert.equal(reconcile(x).results.ittMerchantBeforeFeeUSD.delta, avg)
+  movement.units = 3
+  assert.throws(() => reconcile(x), /Reconcile nonparticipant/)
+  x.totals.externalUnits = 3
+  assert.throws(() => reconcile(x), /oversold/)
+  x.stockEvents = [
+    { id: 'late', sku: 't2', size: 'M', kind: 'delivery', at: 21, approved: true, units: 3 },
+  ]
+  x.totals.stockEvents = 1
+  assert.throws(() => reconcile(x), /oversold/)
+  x.stockEvents[0].at = 18
+  assert.equal(reconcile(x).inventoryEvents, 2)
+  movement.token = x.roster[0].token
+  assert.throws(() => reconcile(x), /external depletion/)
+})
