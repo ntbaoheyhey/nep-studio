@@ -1374,3 +1374,73 @@ test('Cancelling all unstarted places in the current session never touches uploa
   assert.equal(await DB.prepare('SELECT COUNT(*) AS n FROM jobs').bind().first('n'), 5)
   assert.equal(await DB.prepare("SELECT sid FROM jobs WHERE state='held'").bind().first('sid'), other)
 })
+test('Travel shorts restrictions are enforced or produce an actionable budget gap in both languages', () => {
+  for (const text of [
+    'Summer trip then weekend, no shorts, under 1m',
+    'Du lịch hè rồi cuối tuần, không mặc quần short dưới 1 triệu',
+    'Du lịch rồi cuối tuần, không quần đùi dưới 1 triệu',
+  ]) {
+    const q = parse(text)
+    assert.ok(q.exclude?.includes('b6'), text)
+    assert.equal(plan(q).error, 'budget', text)
+    const opts = plan({ ...q, budget: null }).options
+    assert.ok(opts.length && opts.every((x) => ![...x.a, ...x.b].includes('b6')))
+  }
+})
+test('Changing the first date in the picker and through the planner removes exactly the same outdated rules', async () => {
+  const { editPlan, scheduleFor } = await import('../lib/engine.mjs')
+  const q = parse('Office with Everyday tee, dinner with Ribbed knit tank')
+  const picked = editPlan(q, { first: 'event', pins: q.pins })
+  const direct = scheduleFor(q, 'event', 'dinner')
+  assert.deepEqual(picked, direct)
+  assert.deepEqual(picked.nextPins, ['t1'])
+  assert.equal(plan(picked).options[0].key, plan(direct).options[0].key)
+})
+test('Two tabs: erasure during provider body transfer suppresses a late successful response', async () => {
+  const DB = mockDB(),
+    env = { DB, CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 1 }
+  const origin = 'https://demo.example',
+    sid = 'c'.repeat(36),
+    key = 'd'.repeat(64)
+  await DB.prepare(
+    "INSERT INTO jobs(key,sid,pool,started,state,upstream) VALUES(?,?,'public',?,'pending','mock-job')",
+  )
+    .bind(key, sid, Date.now())
+    .run()
+  let finish, started
+  const waiting = new Promise((r) => {
+    started = r
+  })
+  const call = (op) =>
+    handle(
+      new Request(origin + '/api/' + op, {
+        method: 'POST',
+        headers: { origin, cookie: 'nep_sid=' + sid, 'x-nep': '1', 'x-job': key },
+      }),
+      env,
+      async (url) => {
+        if (url.endsWith('/mock-job'))
+          return Response.json({ status: 'success', resultUrl: 'https://example.invalid/result' })
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('original'))
+              finish = () => {
+                controller.enqueue(new TextEncoder().encode(' tail'))
+                controller.close()
+              }
+              started()
+            },
+          }),
+          { headers: { 'content-type': 'image/jpeg' } },
+        )
+      },
+    )
+  const poll = call('poll')
+  await waiting
+  assert.ok((await call('erase')).ok)
+  finish()
+  const result = await poll
+  assert.equal(result.status, 410)
+  assert.doesNotMatch(await result.text(), /original|tail/)
+})

@@ -78,6 +78,29 @@ async function check(vi, width) {
     await nav('chat')
     await chat(
       l(
+        'Office with Everyday tee, dinner with Ribbed knit tank',
+        'Công sở mặc áo thun cơ bản, hẹn tối mặc áo dệt gân sát nách',
+      ),
+    )
+    await click(l('Pick a piece', 'Chọn một món'), d)
+    await click(l('Celebration', 'Dự tiệc'), d)
+    await click(edit, d)
+    assert.ok(
+      !(await d.locator('.chip').allTextContents()).some((s) =>
+        s.includes(l('Everyday tee', 'Áo thun cơ bản')),
+      ),
+    )
+    assert.ok(
+      (await d.locator('.chip').allTextContents()).some((s) =>
+        s.includes(l('Ribbed knit tank', 'Áo dệt gân sát nách')),
+      ),
+    )
+    await apply()
+    assert.equal(await p.locator('.switch button').first().innerText(), l('Celebration', 'Dự tiệc'))
+    await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
+    await nav('chat')
+    await chat(
+      l(
         'Office then dinner, Ribbed knit tank only for dinner, blazer only for dinner',
         'Đi làm rồi hẹn tối, áo dệt gân sát nách chỉ cho hẹn tối, blazer chỉ cho hẹn tối',
       ),

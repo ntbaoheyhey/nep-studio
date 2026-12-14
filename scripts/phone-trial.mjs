@@ -17,7 +17,8 @@ export function phoneTrial(rows, enrolled) {
       r.consented === true &&
         r.physicalPhone === true &&
         r.live === true &&
-        typeof r.cold === 'boolean',
+        typeof r.cold === 'boolean' &&
+        ['automatic', 'reviewed'].includes(r.mode),
     )
     requireRow(
       ['success', 'failure', 'abandoned', 'capped'].includes(r.outcome) &&
@@ -71,11 +72,13 @@ export function phoneTrial(rows, enrolled) {
     }
   }
   const groups = {}
-  for (const cold of [true, false])
-    for (const depth of [1, 2, 3, 4, 5, 6]) {
-      const group = rows.filter((x) => x.cold === cold && x.planned === depth)
-      if (group.length) groups[(cold ? 'cold' : 'reused') + '-' + depth] = summarize(group)
-    }
+  for (const mode of ['automatic', 'reviewed'])
+    for (const cold of [true, false])
+      for (const depth of [1, 2, 3, 4, 5, 6]) {
+        const group = rows.filter((x) => x.mode === mode && x.cold === cold && x.planned === depth)
+        if (group.length)
+          groups[mode + '-' + (cold ? 'cold' : 'reused') + '-' + depth] = summarize(group)
+      }
   return {
     enrolled,
     groups,

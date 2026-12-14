@@ -390,8 +390,16 @@ export function Catalog({ t, q, ids, apply, swap, side, setModal, owned, toggleO
   )
   const [tab, setTab] = useState(swap || 'top')
   const [pick, setPick] = useState(null)
-  const [first, setFirst] = useState(q.first)
-  const next = editPlan(q, { side, swap, pins, first, pick })
+  const [calendar, updateCalendar] = useState(q)
+  const first = calendar.first
+  function setFirst(date) {
+    if (date === first) return
+    const changed = scheduleFor(calendar, date, calendar.second)
+    updateCalendar(changed)
+    setPins(changed.pins || [])
+    setPick(null)
+  }
+  const next = editPlan({ ...calendar, owned }, { side, swap, pins, first, pick })
   const r = plan(next)
   return (
     <>
@@ -404,6 +412,14 @@ export function Catalog({ t, q, ids, apply, swap, side, setModal, owned, toggleO
             )}
           </p>
           <Occasions t={t} value={first} set={setFirst} exclude={q.second} />
+          {calendar.first !== q.first && (
+            <p role="status" className="muted">
+              {t(
+                'The previous date’s pins were cleared. Your other appointment keeps its rules.',
+                'Đã bỏ ghim của dịp cũ. Điều kiện của dịp còn lại vẫn giữ nguyên.',
+              )}
+            </p>
+          )}
           <div className="panelTools">
             <div className="segments">
               {['top', 'bottom', 'outer'].map((k) => (

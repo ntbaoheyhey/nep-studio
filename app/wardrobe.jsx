@@ -268,13 +268,15 @@ export function OutfitBoard({
 }) {
   const [override, confirmOverride] = useState('')
   const { first, second, conflicts } = schedule
-  const activeConflicts = conflicts.filter(
-    (c) =>
-      items.includes(c.piece) &&
-      (!schedule.active ||
-        items.length === 2 ||
-        c.occasion === ((items[0].category === 'outer') !== schedule.coatFirst ? second : first)),
-  )
+  const conflictsFor = (list) =>
+    conflicts.filter(
+      (c) =>
+        list.includes(c.piece) &&
+        (!schedule.active ||
+          list.length === 2 ||
+          c.occasion === ((list[0].category === 'outer') !== schedule.coatFirst ? second : first)),
+    )
+  const activeConflicts = conflictsFor(items)
   const scope = JSON.stringify([
     schedule.coatFirst,
     first,
@@ -298,7 +300,7 @@ export function OutfitBoard({
     items.length === 2
       ? items
           .map((x) => [x])
-          .filter((a) => validPair(p, a))
+          .filter((a) => validPair(p, a) && conflictsFor(a).length === 0)
           .map((a) => ({ a, n: progressOf(makeQueue([p, ...a]), cache).remaining }))
           .find((x) => x.n <= allowance)
       : null

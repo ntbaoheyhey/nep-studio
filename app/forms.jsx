@@ -995,8 +995,8 @@ export function Try({
               </button>
               <p className="muted">
                 {t(
-                  'Optional. This tab saves step IDs and remaining catalogue codes for 30 minutes. No photos. Refresh to recover.',
-                  'Thẻ này có thể giữ mã bước và mã sản phẩm còn lại trong 30 phút. Không lưu ảnh. Tải lại để lấy ảnh.',
+                  'Without a receipt, reloading loses access to submitted images. Save only step and catalogue codes for 30 minutes in this tab. No photos.',
+                  'Nếu không lưu mã, tải lại trang sẽ mất quyền lấy ảnh đã gửi. Thẻ này chỉ giữ mã bước và mã sản phẩm trong 30 phút, không lưu ảnh.',
                 )}
               </p>
             </div>

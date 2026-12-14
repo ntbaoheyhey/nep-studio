@@ -9,6 +9,7 @@ const sample = (n) =>
     physicalPhone: true,
     live: true,
     cold: true,
+    mode: 'automatic',
     consented: true,
     understood: i > 0,
     discoveryMs: 20000,
@@ -25,11 +26,11 @@ test('Phone trial: retain dropouts, split cold and warm by depth, withhold small
   arr[22].outcome = 'capped'
   arr[23].outcome = 'abandoned'
   const report = phoneTrial(arr, 24)
-  const g = report.groups['cold-2']
+  const g = report.groups['automatic-cold-2']
   assert.deepEqual([g.assigned, g.completed, g.failed, g.capped, g.abandoned], [23, 20, 1, 1, 1])
   assert.equal(g.p95Ms, 19000)
   assert.equal(g.ratings.previous.passed, 19)
-  assert.equal(report.groups['reused-2'].medianMs, null)
+  assert.equal(report.groups['automatic-reused-2'].medianMs, null)
   assert.equal(report.discovery.vi.understoodWithin90s, 11)
   assert.doesNotMatch(JSON.stringify(report), /sample_/)
 })
@@ -46,7 +47,17 @@ test('Single garment ratings have no previous layer, multiple garments require o
   rows[0].planned = 1
   assert.throws(() => phoneTrial(rows, 1))
   rows[0].scores.previous = 'na'
-  assert.equal(phoneTrial(rows, 1).groups['cold-1'].ratings.previous.assessed, 0)
+  assert.equal(phoneTrial(rows, 1).groups['automatic-cold-1'].ratings.previous.assessed, 0)
   rows[0].planned = 2
   assert.throws(() => phoneTrial(rows, 1))
+})
+
+test('Automatic and manual approval clocks never share percentiles or sample thresholds', () => {
+  const rows = sample(40)
+  for (const row of rows.slice(20)) row.mode = 'reviewed'
+  const r = phoneTrial(rows, 40)
+  assert.equal(r.groups['automatic-cold-2'].p95Ms, 19000)
+  assert.equal(r.groups['reviewed-cold-2'].p95Ms, 39000)
+  delete rows[0].mode
+  assert.throws(() => phoneTrial(rows, 40))
 })
