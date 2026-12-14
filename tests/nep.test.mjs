@@ -283,3 +283,32 @@ test('full start queue never sends a try-on', async () => {
   assert.equal(res.status, 202)
   assert.equal(count, 0)
 })
+test('Mode reports session room independently of the public allowance and preserves it after erasure', async () => {
+  const DB = mockDB(),
+    env = { DB, CLOTHSY_API_KEY: 'fake', PUBLIC_LAYERS: 8, RESERVED_LAYERS: 2 }
+  const sid = 'a'.repeat(36)
+  for (let i = 0; i < 6; i++)
+    await DB.prepare('INSERT INTO jobs (key,sid,pool,started) VALUES(?,?,?,?)')
+      .bind(String(i), sid, i === 0 ? 'judges' : 'public', Date.now())
+      .run()
+  const mode = async (id) =>
+    (
+      await handle(
+        new Request('https://demo.example/api/mode', { headers: { cookie: 'nep_sid=' + id } }),
+        env,
+      )
+    ).json()
+  const a = await mode(sid),
+    b = await mode('b'.repeat(36))
+  assert.equal(a.available, 3)
+  assert.equal(a.sessionRemaining, 0)
+  assert.equal(b.sessionRemaining, 6)
+  await handle(
+    new Request('https://demo.example/api/erase', {
+      method: 'POST',
+      headers: { cookie: 'nep_sid=' + sid, origin: 'https://demo.example', 'x-nep': '1' },
+    }),
+    env,
+  )
+  assert.equal((await mode(sid)).sessionRemaining, 0)
+})

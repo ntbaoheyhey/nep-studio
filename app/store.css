@@ -9,32 +9,6 @@
 .store [hidden] {
   display: none !important;
 }
-.store header {
-  background: #fffefa;
-}
-.store main,
-.store .bar {
-  width: min(1270px, 90vw);
-}
-.store .bar {
-  height: 80px;
-}
-.store .bar nav {
-  gap: clamp(22px, 3vw, 50px);
-  margin-left: 4.5rem;
-}
-.store nav .shopNav,
-.store .menulist .shopNav {
-  box-shadow: inset 0 -2px var(--wine);
-  color: var(--wine);
-}
-.store .tools button[aria-pressed='true'] {
-  color: var(--wine);
-  background: #f4e9e7;
-}
-.store .logo {
-  font-weight: 570;
-}
 .store footer {
   margin-top: 62px;
   padding: 22px 0 36px;
@@ -881,13 +855,6 @@
   color: #efedec;
 }
 @media (max-width: 1040px) {
-  .store .bar nav {
-    margin-left: 0;
-    gap: 19px;
-  }
-  .store .bar nav svg {
-    display: none;
-  }
   .itemGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -902,29 +869,6 @@
   }
 }
 @media (max-width: 780px) {
-  .store main,
-  .store .bar {
-    width: min(92vw, 590px);
-  }
-  .store .bar {
-    height: 64px;
-    gap: 6px;
-  }
-  .store .tools {
-    gap: 5px;
-  }
-  .store .tools .ico,
-  .store .tools .language {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .store .logo {
-    font-size: 2.55rem;
-  }
-  .store .tools svg {
-    width: 21px;
-    height: 21px;
-  }
   .shopTitle {
     padding: 27px 0 11px;
     gap: 12px;
@@ -1200,19 +1144,10 @@
   }
 }
 @media (max-width: 365px) {
-  .store .tools {
-    gap: 1px;
-  }
-  .store .logo {
-    font-size: 2.2rem;
-  }
   .catTabs {
     gap: 9px;
   }
   .catTabs button {
-    font-size: 0.8rem;
-  }
-  .store .tools .language {
     font-size: 0.8rem;
   }
   .pairCTA > svg {
@@ -1285,14 +1220,6 @@
   }
   .store .slotCopy select {
     padding-right: 20px;
-  }
-}
-@media (min-width: 781px) and (max-width: 900px) {
-  .store .bar nav {
-    gap: 15px;
-  }
-  .store .tools {
-    gap: 2px;
   }
 }
 .quickPair {

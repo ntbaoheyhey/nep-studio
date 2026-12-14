@@ -61,6 +61,8 @@ try {
   await tap('Close', d)
   await tap('Dinner')
   await tap('Try on me')
+  assert.equal(await d.locator('input[type=checkbox]').isChecked(), false)
+  await d.locator('input[type=checkbox]').check()
   await tap(/Continue/, d)
   await d.getByText('Compare looks', { exact: true }).waitFor({ timeout: 16000 })
   assert.equal(starts, 3)

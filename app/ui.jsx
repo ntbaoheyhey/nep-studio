@@ -2,28 +2,21 @@
 import { Strategy } from './options'
 import { Repair } from './repair'
 import { recover } from '../lib/repair.mjs'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useLayoutEffect } from 'react'
 import {
   X,
   Check,
-  ShoppingBag,
-  ArrowLeftRight,
   Plus,
-  Pin,
-  SlidersHorizontal,
-  Heart,
   Send,
-  Sun,
   Moon,
   BriefcaseBusiness,
   CalendarDays,
   Plane,
   Coffee,
   PartyPopper,
-  Info,
 } from 'lucide-react'
 import { catalog, byId, labels, occasions } from '../lib/catalog.mjs'
-import { advise, cost, unique, total, plan, parse, points, layers } from '../lib/engine.mjs'
+import { advise, unique, plan, parse } from '../lib/engine.mjs'
 import { dims } from '../lib/validate.mjs'
 export const money = (n) => Number(n).toLocaleString('vi-VN') + ' ₫'
 export const ocIcon = {
@@ -35,59 +28,108 @@ export const ocIcon = {
 }
 export const showIds = (ids) => [ids[1], ids[0], ids[2]].filter(Boolean)
 export const keyFor = (ids) => ids.join('-')
-export function Sheet({ title, close, children, big = false, t }) {
-  const el = useRef()
-  useEffect(() => {
-    let e = el.current,
-      trigger = document.activeElement
-    e.showModal()
-    let o = document.body.style.overflow
+export function Sheet({ title, close, children, big = false, t, panel = '' }) {
+  const el = useRef(null)
+  const onDismiss = useRef(close)
+  onDismiss.current = close
+  useLayoutEffect(() => {
+    const e = el.current
+    // WebKit does not focus buttons on pointer activation.
+    const active = document.activeElement
+    const trigger =
+      panel && active === document.body
+        ? document.querySelector('nav [data-section="' + panel + '"]')
+        : active
+    const page = panel ? document.querySelector('main') : null
+    const previous = document.body.style.overflow
+    // Navigation panels keep the masthead interactive. Private forms remain fully modal.
+    if (panel) {
+      e.show()
+      if (page) page.inert = true
+    } else e.showModal()
     document.body.style.overflow = 'hidden'
-    return () => {
-      e.close()
-      document.body.style.overflow = o
-      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+    function escape(event) {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault()
+        onDismiss.current()
+      }
     }
-  }, [])
+    if (panel) document.addEventListener('keydown', escape)
+    const viewport = window.visualViewport
+    function syncViewport() {
+      e.toggleAttribute('data-short', viewport.scale === 1 && viewport.height <= 520)
+      if (viewport.scale === 1) e.style.setProperty('--available-height', viewport.height + 'px')
+      else e.style.removeProperty('--available-height')
+    }
+    if (viewport && panel) {
+      syncViewport()
+      viewport.addEventListener('resize', syncViewport)
+    }
+    return () => {
+      document.removeEventListener('keydown', escape)
+      viewport?.removeEventListener('resize', syncViewport)
+      e.close()
+      if (page) page.inert = false
+      document.body.style.overflow = previous
+      if (trigger?.isConnected && document.activeElement === document.body)
+        trigger.focus({ preventScroll: true })
+    }
+  }, [panel])
+  function reveal(event) {
+    const node = event.target,
+      host = event.currentTarget
+    requestAnimationFrame(() => {
+      if (!node.isConnected || node !== document.activeElement) return
+      const bar = node.closest('.foot,.panelTools')
+      if (bar && getComputedStyle(bar).position === 'sticky') return
+      const bounds = node.getBoundingClientRect()
+      const area = host.getBoundingClientRect()
+      const pin = host.querySelector('.panelTools')
+      const foot = host.querySelector('.foot')
+      const top =
+        pin &&
+        getComputedStyle(pin).position === 'sticky' &&
+        pin.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? area.top + pin.offsetHeight
+          : area.top
+      const bottom =
+        foot && getComputedStyle(foot).position === 'sticky'
+          ? Math.min(area.bottom, foot.getBoundingClientRect().top)
+          : area.bottom
+      if (bounds.height > bottom - top - 12) host.scrollBy(0, bounds.top - top - 4)
+      else if (bounds.top < top + 6) host.scrollBy(0, bounds.top - top - 8)
+      else if (bounds.bottom > bottom - 6) host.scrollBy(0, bounds.bottom - bottom + 8)
+    })
+  }
   return (
-    <dialog
-      ref={el}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
-      onClick={(e) => {
-        if (e.target === el.current) close()
-      }}
-      className={big ? 'big' : ''}
-    >
-      <div className="tray">
-        <div className="sheethead">
-          <h2>{title}</h2>
-          <button aria-label={t('Close', 'Đóng')} className="ico" onClick={close}>
-            <X />
-          </button>
+    <>
+      {panel && <div className="navShade" aria-hidden="true" onClick={close} />}
+      <dialog
+        ref={el}
+        aria-label={title}
+        onCancel={(e) => {
+          e.preventDefault()
+          close()
+        }}
+        onClick={(e) => {
+          if (e.target === el.current) close()
+        }}
+        className={[big ? 'big' : '', panel ? 'navDialog' : ''].join(' ')}
+        data-panel={panel || undefined}
+      >
+        <div className="tray">
+          <div className="sheethead">
+            <h2>{title}</h2>
+            <button aria-label={t('Close', 'Đóng')} className="ico" onClick={close}>
+              <X />
+            </button>
+          </div>
+          <div className="content" onFocusCapture={reveal}>
+            {children}
+          </div>
         </div>
-        <div
-          className="content"
-          onFocusCapture={(event) => {
-            const node = event.target,
-              host = event.currentTarget
-            requestAnimationFrame(() => {
-              if (!node.isConnected || node.closest('.foot')) return
-              const bounds = node.getBoundingClientRect(),
-                area = host.getBoundingClientRect()
-              const edge = host.querySelector('.foot')?.getBoundingClientRect().top || area.bottom
-              if (bounds.bottom > edge - 8) host.scrollBy(0, bounds.bottom - edge + 14)
-              else if (bounds.top < area.top + 8) host.scrollBy(0, bounds.top - area.top - 14)
-            })
-          }}
-        >
-          {children}
-        </div>
-      </div>
-    </dialog>
+      </dialog>
+    </>
   )
 }
 export function Look({ ids, t, result, small = false }) {
@@ -359,12 +401,27 @@ export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }
             )}
           </p>
           <Occasions t={t} value={first} set={setFirst} />
-          <div className="segments">
-            {['top', 'bottom', 'outer'].map((k) => (
-              <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
-                {t(...labels[k])}
-              </button>
-            ))}
+          <div className="panelTools">
+            <div className="segments">
+              {['top', 'bottom', 'outer'].map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={tab === k}
+                  onClick={(e) => {
+                    const scroller = e.currentTarget.closest('.content')
+                    const firstRow = scroller.querySelector('.products')
+                    const bottom = e.currentTarget
+                      .closest('.panelTools')
+                      .getBoundingClientRect().bottom
+                    const offset = firstRow.getBoundingClientRect().top - bottom
+                    if (offset < 0) scroller.scrollBy(0, offset - 12)
+                    setTab(k)
+                  }}
+                >
+                  {t(...labels[k])}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       ) : (
@@ -438,7 +495,11 @@ export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }
             className="primary grow"
             onClick={() => apply(next, r.options[0])}
           >
-            {swap ? t('Use change', 'Áp dụng') : t('Complete look', 'Phối đồ') + ' · ' + pins.length}
+            {swap
+              ? t('Use change', 'Áp dụng')
+              : pins.length
+                ? t('Complete look', 'Phối đồ') + ' · ' + pins.length
+                : t('Suggest an outfit', 'Gợi ý một bộ')}
           </button>
         </div>
       </div>
@@ -479,6 +540,22 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
   const [f, setF] = useState({ ...q, ...draft })
   const [text, setText] = useState('')
   const [messages, setMessages] = useState([])
+  const latest = useRef(null)
+  useLayoutEffect(() => {
+    const answer = latest.current
+    if (!answer) return
+    const host = answer.closest('.content')
+    const question = answer.previousElementSibling
+    const foot = host.querySelector('.foot')
+    const height =
+      host.clientHeight -
+      (foot && getComputedStyle(foot).position === 'sticky' ? foot.offsetHeight : 0)
+    const target =
+      answer.getBoundingClientRect().bottom - question.getBoundingClientRect().top < height - 64
+        ? question
+        : answer
+    host.scrollBy(0, target.getBoundingClientRect().top - host.getBoundingClientRect().top - 12)
+  }, [messages])
   const [asked, setAsked] = useState(chat && !draft.first)
   const result = plan(f)
   const [skip, skipRepair] = useState(null)
@@ -531,13 +608,13 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
           {messages.map(({ s, answer }, i) => (
             <div key={i}>
               <p className="mine">{s}</p>
-              <p className="bubble" role="status">
+              <p className="bubble" role="status" ref={i === messages.length - 1 ? latest : null}>
                 {answer}
               </p>
             </div>
           ))}
           <form
-            className="flex"
+            className="flex panelTools"
             onSubmit={(e) => {
               e.preventDefault()
               ask(text)

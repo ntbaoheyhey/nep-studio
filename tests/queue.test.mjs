@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Miniflare } from 'miniflare'
 import { byId } from '../lib/catalog.mjs'
 import { makeQueue, prefix, progressOf, addOnForm } from '../lib/layers.mjs'
-import { sequence, runLayer } from '../lib/try.mjs'
+import { sequence, runLayer, trackedLayer } from '../lib/try.mjs'
 import { handle } from '../lib/provider.mjs'
 const noop = () => {}
 const controller = () => new AbortController().signal
@@ -163,4 +163,45 @@ test('additional accessories are self-supplied files with fixed titles, separate
   assert.equal(sent.garmentImageId, 'id2')
   assert.match(sent.title, /Scarf/)
   assert.throws(() => addOnForm(person, { kind: 'random', file: garment }), /INVALID_ACCESSORY/)
+})
+test('An accepted last step survives a lost poll and can be retrieved with zero new starts', async () => {
+  const slots = new Map(),
+    trace = []
+  const call = async (part, _, headers) => {
+    trace.push(part)
+    if (part === 'start') return Response.json({ key: 'accepted' })
+    assert.equal(headers['x-job'], 'accepted')
+    if (trace.length === 2) return Response.json({ code: 'NO_RESULT' }, { status: 409 })
+    return new Response('success', { headers: { 'content-type': 'image/jpeg' } })
+  }
+  const run = () =>
+    trackedLayer(
+      slots,
+      'b1-t1',
+      image('first'),
+      't1',
+      '',
+      controller(),
+      noop,
+      null,
+      call,
+      async () => {},
+    )
+  await assert.rejects(run(), /NO_RESULT/)
+  assert.equal(slots.has('b1-t1'), true)
+  assert.equal(slots.has('b1-t2'), false)
+  assert.equal(await (await run()).text(), 'success')
+  assert.deepEqual(trace, ['start', 'poll', 'poll'])
+  assert.equal(slots.size, 0)
+})
+test('A terminal poll error removes the in-tab recovery handle', async () => {
+  const slots = new Map([['b1', 'accepted']])
+  await assert.rejects(
+    trackedLayer(slots, 'b1', image('p'), 'b1', '', controller(), noop, null, async (type) => {
+      assert.equal(type, 'poll')
+      return Response.json({ code: 'EXPIRED' }, { status: 410 })
+    }),
+    /EXPIRED/,
+  )
+  assert.equal(slots.size, 0)
 })

@@ -64,7 +64,18 @@ function note(t, p, group) {
     ),
   }[k]
 }
-export function OutfitBoard({ p, items, t, cache, onTry, onProduct, mode, alternatives, onPair }) {
+export function OutfitBoard({
+  p,
+  items,
+  t,
+  cache,
+  onTry,
+  onProduct,
+  mode,
+  pending,
+  alternatives,
+  onPair,
+}) {
   const all = [p, ...items],
     steps = makeQueue(all)
   const groups = new Map()
@@ -72,20 +83,24 @@ export function OutfitBoard({ p, items, t, cache, onTry, onProduct, mode, altern
     const code = colorNote(p.hex, item.hex)
     groups.set(code, [...(groups.get(code) || []), item])
   }
-  const { remaining } = progressOf(steps, cache)
+  const { completed, remaining } = progressOf(steps, cache)
+  const recovering = remaining > 0 && pending.has(prefix(steps, completed.length + 1))
+  const allowance = Math.min(mode.available, mode.sessionRemaining ?? Infinity)
   const image = cache[prefix(steps, steps.length)]?.src
   const wardrobeLayer = items.find((x) => x.category === 'outer')
   const keptLayer = items.find((x) => x.category !== 'outer')
   function costOption(list) {
     const alt = makeQueue([p, ...list])
-    const n = progressOf(alt, cache).remaining
+    const { remaining: n, completed } = progressOf(alt, cache)
+    if (n && pending.has(prefix(alt, completed.length + 1)))
+      return <span>{t('Retrieve', 'Lấy lại ảnh')}</span>
     return (
       <span>
         {n === 0
           ? t('Ready', 'Đã có')
-          : mode?.live && n > mode.available
-            ? t('Short by ', 'Thiếu ') + (n - mode.available)
-            : n + ' ' + (n === 1 ? 'credit' : 'credits')}
+          : mode?.live && n > allowance
+            ? t('Short by ', 'Thiếu ') + (n - allowance)
+            : n + ' ' + t(n === 1 ? 'credit' : 'credits', 'lượt')}
       </span>
     )
   }
@@ -186,39 +201,57 @@ export function OutfitBoard({ p, items, t, cache, onTry, onProduct, mode, altern
         </span>
         <strong>{money(p.price)}</strong>
       </div>
-      {remaining > 0 && (
+      {!recovering && remaining > 0 && (
         <div className="creditQuote">
           <b>{t('AI preview', 'Thử bằng AI')}</b>
           <span>
             {steps.length - remaining > 0
               ? steps.length - remaining + t(' reused · ', ' lớp có sẵn · ')
               : ''}
-            {remaining} {t(remaining === 1 ? 'new layer' : 'new layers', 'lớp mới')} × 1 credit
+            {remaining} {t(remaining === 1 ? 'new layer' : 'new layers', 'lớp mới')} × 1{' '}
+            {t('credit', 'lượt')}
           </span>
         </div>
       )}
-      {remaining > 0 && mode?.live && mode.available < remaining && (
+      {!recovering && remaining > 0 && mode?.live && allowance < remaining && (
         <p className="capNote">
-          {t(
-            'Only ' +
-              mode.available +
-              ' public credits left. ' +
-              (items.length === 2
-                ? 'Try one pair above or enter a judge code.'
-                : 'You can still compare here for free.'),
-            'Còn ' +
-              mode.available +
-              ' lượt công khai. ' +
-              (items.length === 2
-                ? 'Chọn riêng từng cặp ở trên hoặc nhập mã giám khảo.'
-                : 'Bạn vẫn có thể xem phối đồ miễn phí.'),
-          )}
+          {mode.sessionRemaining < remaining
+            ? t(
+                'Your session has ' +
+                  mode.sessionRemaining +
+                  ' steps left. You can still compare without a render.',
+                'Phiên của bạn còn ' +
+                  mode.sessionRemaining +
+                  ' lượt. Bạn vẫn có thể so sánh miễn phí.',
+              )
+            : t(
+                'Only ' +
+                  mode.available +
+                  ' public credits left. ' +
+                  (items.length === 2
+                    ? 'Try one pair above or enter a judge code.'
+                    : 'You can still compare here for free.'),
+                'Còn ' +
+                  mode.available +
+                  ' lượt công khai. ' +
+                  (items.length === 2
+                    ? 'Chọn riêng từng cặp ở trên hoặc nhập mã giám khảo.'
+                    : 'Bạn vẫn có thể xem phối đồ miễn phí.'),
+              )}
         </p>
       )}
       <button className="primary wide" onClick={() => onTry(items)}>
         <Camera />
-        {image ? t('View result', 'Xem kết quả') : t('Try selected outfit', 'Thử bộ đã chọn')}
-        {!image && ' · ' + remaining + ' ' + (remaining === 1 ? 'credit' : 'credits')}
+        {recovering
+          ? t('Retrieve result · 0 new credits', 'Lấy lại kết quả · 0 lượt mới')
+          : image
+            ? t('View result', 'Xem kết quả')
+            : mode.live && allowance < remaining
+              ? t('Review limits', 'Xem hạn mức')
+              : t('Try selected outfit', 'Thử bộ đã chọn')}
+        {!image &&
+          !recovering &&
+          ' · ' + remaining + ' ' + t(remaining === 1 ? 'credit' : 'credits', 'lượt')}
       </button>
       <button className="link wide" onClick={onProduct}>
         {t('Choose size & add to bag', 'Chọn cỡ và thêm vào giỏ')}
@@ -226,7 +259,19 @@ export function OutfitBoard({ p, items, t, cache, onTry, onProduct, mode, altern
     </section>
   )
 }
-export function Wardrobe({ p, t, owned, save, remove, onTry, cache, onProduct, mode }) {
+export function Wardrobe({
+  p,
+  t,
+  owned,
+  save,
+  remove,
+  onTry,
+  cache,
+  onProduct,
+  mode,
+  pending,
+  covered,
+}) {
   const [picture, snapshot] = useState(false),
     [ready, setReady] = useState(false),
     [processing, prepare] = useState(false),
@@ -272,6 +317,10 @@ export function Wardrobe({ p, t, owned, save, remove, onTry, cache, onProduct, m
       window.removeEventListener('keydown', esc)
     }
   }, [])
+  // Never keep a live camera (or pending permission request) behind another surface.
+  useEffect(() => {
+    if (covered && picture) cancel()
+  }, [covered, picture])
   async function camera() {
     if (!remaining || processing || picture) return
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -662,7 +711,7 @@ export function Wardrobe({ p, t, owned, save, remove, onTry, cache, onProduct, m
               items={combo}
               alternatives={parts}
               onPair={pair}
-              {...{ p, t, cache, onTry, onProduct, mode }}
+              {...{ p, t, cache, onTry, onProduct, mode, pending }}
             />
           </div>
         )}

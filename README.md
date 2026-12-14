@@ -4,11 +4,11 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 
 [Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Wardrobe pairing](docs/SHOP.md) · [Open Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
-[Watch the 2m 38s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
+[Current 26s walkthrough · Vietnamese, simulated camera](docs/wardrobe-navigation.mp4) · [Earlier 2m 38s walkthrough](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
 
-![The Nếp office-to-dinner studio on a phone](docs/screenshots/cover.jpg)
+![Nếp on mobile, with shopping, styling, a simulated camera and two wardrobe choices](docs/screenshots/shop/navigation.jpg)
 
-[Independent software evaluation](docs/EVALUATION.md) · [Offline pilot audit](docs/PILOT-AUDIT.md)
+[Current release checks](docs/review/navigation.md) · [Independent software evaluation](docs/EVALUATION.md) · [Offline pilot audit](docs/PILOT-AUDIT.md)
 
 ## Try without credits
 
@@ -61,3 +61,7 @@ Run node scripts/images.mjs with no argument to audit exported primary JPEGs. To
 Choose the desired look before opening Try on me. Office contains two pieces. Dinner adds the third. The active tab drives a sequential queue, bottom, top, outerwear and optional user-supplied accessories in selection order. Add one clean photo at a time from the experimental accessory section. The API does not guarantee accessory fidelity. All items count against server and session allowances. Each successful new layer costs one credit. Keep the tab open through completion. Stop after this piece prevents the next step from starting. On failures keep the tab open and use Continue outfit.
 
 The Worker downloads the completed bytes with manual redirect handling. It rejects non-200 or non-image replies. Transient network and HTTP 503 errors retry the same operation. The provider API key is never forwarded to the download URL. Generated images stay out of the public source and test artefacts.
+
+## Interrupted previews
+
+If a step was accepted and the network drops, keep the same tab open. Reopen the same combination and choose **Retrieve result**. The in-memory handle only polls the existing job, even when there are no starts left. It is lost on reload, closing the tab or clearing the associated images. A subsequent new run requires confirmation. Availability is checked against both the public pool and the visitor's session before submission. Concurrent requests can still change availability.

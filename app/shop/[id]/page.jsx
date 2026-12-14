@@ -1,36 +1,54 @@
 import { byId } from '../../../lib/catalog.mjs'
+
 export default async function Product({ params, searchParams }) {
-  const { id } = await params,
-    query = await searchParams,
-    p = byId[id],
-    vi = query.lang === 'vi'
-  if (!p?.id)
-    return (
-      <main>
-        <a href="/">Nếp</a>
-      </main>
-    )
+  const { id } = await params
+  const query = await searchParams
+  const p = byId[id]
+  const vi = query.lang === 'vi'
+  const t = (en, vn) => (vi ? vn : en)
+  const fromShop = query.from === 'shop'
+  const size = p?.chart?.find((row) => row.label === query.size)?.label
   return (
-    <main className="shop">
-      <a href="/">Nếp</a>
-      <div className="paper">
-        <img src={p.thumb} alt={vi ? p.vi : p.en} />
-        <div>
-          <small>{p.brand}</small>
-          <h1>{vi ? p.vi : p.en}</h1>
-          <p>
-            {p.price.toLocaleString('vi-VN')} ₫ · {vi ? 'Cỡ' : 'Size'} {query.size || '—'}
-          </p>
-          <p>
-            {vi
-              ? 'Trang thử nghiệm của thương hiệu hư cấu. Không nhận đơn hoặc thanh toán.'
-              : 'Fictional label storefront. This demo accepts no orders or payments.'}
-          </p>
-          <a className="primary" href="/#studio">
-            {vi ? 'Về phòng thử' : 'Return to studio'}
+    <main className="shop" lang={vi ? 'vi' : 'en'}>
+      <div className="labelHead">
+        <a className="logo" href="/">
+          Nếp
+        </a>
+        <span>{t('Demo store', 'Cửa hàng mẫu')}</span>
+      </div>
+      {p?.id ? (
+        <div className="paper">
+          <div className="labelImage">
+            <img src={p.thumb} alt={t(p.en, p.vi)} />
+          </div>
+          <div className="labelDetails">
+            <small>{p.brand}</small>
+            <h1>{t(p.en, p.vi)}</h1>
+            <div className="labelVariant">
+              <b>{p.price.toLocaleString('vi-VN')} ₫</b>
+              <span>{size ? t('Size ', 'Cỡ ') + size : t('Size not selected', 'Chưa chọn cỡ')}</span>
+            </div>
+            <p>
+              {t(
+                'Fictional label storefront. This demo accepts no orders or payments.',
+                'Trang thử nghiệm của thương hiệu hư cấu. Không nhận đơn hoặc thanh toán.',
+              )}
+            </p>
+            <a className="primary wide" href={fromShop ? '/#product/' + p.id : '/#studio'}>
+              {fromShop
+                ? t('Return to product', 'Về sản phẩm')
+                : t('Return to studio', 'Về phòng phối đồ')}
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div className="empty">
+          <h1>{t('Piece unavailable', 'Không tìm thấy sản phẩm')}</h1>
+          <a className="primary" href="/">
+            {t('Browse pieces', 'Xem bộ sưu tập')}
           </a>
         </div>
-      </div>
+      )}
     </main>
   )
 }

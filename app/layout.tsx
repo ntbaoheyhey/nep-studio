@@ -5,6 +5,7 @@ import '@fontsource-variable/dm-sans'
 import './globals.css'
 import './polish.css'
 import './store.css'
+import './navigation.css'
 
 export const metadata: Metadata = {
   title: 'Nếp · Shop & style',

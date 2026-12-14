@@ -130,7 +130,28 @@ try {
           await click('Open camera')
           await p.locator('.shutter:enabled').waitFor()
           await shot('shutter')
+          const assertShutter = async () => {
+            const shutter = await p.locator('.shutter').boundingBox()
+            const bar = await p.locator('.crumbs').boundingBox()
+            assert.ok(
+              shutter.y >= bar.y + bar.height &&
+                shutter.y + shutter.height <= p.viewportSize().height,
+              'shutter visible',
+            )
+          }
+          await assertShutter()
+          await p.locator('nav [data-section=catalog]').click()
+          await p.locator('.finder').waitFor({ state: 'detached' })
+          assert.equal(await p.evaluate(() => window.__qaTrack.readyState), 'ended')
+          await click('Close', d)
+          await p.setViewportSize({ width: 568, height: 320 })
+          await click('Open camera')
+          await p.locator('.shutter:enabled').waitFor()
+          await p.waitForTimeout(180)
+          await assertShutter()
+          await shot('landscape')
           await click('Capture photo')
+          await p.setViewportSize({ width, height })
           await p.locator('.ownedCards').waitFor()
           assert.equal(await p.evaluate(() => window.__qaTrack.readyState), 'ended')
           await click('Remove photo 1')

@@ -1,29 +1,25 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useLayoutEffect } from 'react'
+import { NavigationLinks, SiteHeader } from './navigation'
 import {
   Search,
   ShoppingBag,
   Heart,
   Camera,
-  Check,
   Plus,
   Minus,
   X,
-  Menu,
   SlidersHorizontal,
   ChevronLeft,
-  ChevronDown,
   Trash2,
   Ruler,
-  Sparkles,
   Shirt,
   ExternalLink,
   Layers,
   ScanLine,
-  Image as ImageIcon,
 } from 'lucide-react'
-import { catalog, byId, occasions, labels } from '../lib/catalog.mjs'
+import { catalog, byId, occasions, labels, fabric } from '../lib/catalog.mjs'
 import { advise, fold } from '../lib/engine.mjs'
 import { addLine } from '../lib/wardrobe.mjs'
 import { dims } from '../lib/validate.mjs'
@@ -56,22 +52,6 @@ const category = {
   top: ['Tops', 'Áo'],
   bottom: ['Bottoms', 'Quần & váy'],
   outer: ['Outerwear', 'Áo khoác'],
-}
-const fabric = {
-  'Cotton knit': 'Cotton dệt kim',
-  Cotton: 'Cotton',
-  Jersey: 'Thun jersey',
-  Merino: 'Len Merino',
-  Viscose: 'Viscose',
-  'Linen blend': 'Lanh pha',
-  Crepe: 'Vải crepe',
-  Denim: 'Denim',
-  Twill: 'Vải chéo',
-  Satin: 'Satin',
-  Linen: 'Lanh',
-  'Wool blend': 'Len pha',
-  Gabardine: 'Gabardine',
-  Wool: 'Len',
 }
 const descriptions = {
   t1: [
@@ -224,6 +204,12 @@ function Measurements({ t, body, update, close }) {
 
 export default function Storefront({
   route,
+  inStudio,
+  overlayOpen,
+  panel,
+  dismissPanel,
+  collection,
+  studioActions,
   go,
   t,
   vi,
@@ -251,8 +237,12 @@ export default function Storefront({
   const stored = useRef([]),
     restore = useRef(0),
     prev = useRef(route)
+  const searchBox = useRef(null),
+    listStart = useRef(null)
+  const requestSearch = useRef(false)
+  const returnItem = useRef(null)
   const { body, update, selected, setSize } = fit
-  const { photo, cache, busy, erase, load, setConsent } = trial
+  const { photo, cache, busy, erase, load, pending } = trial
   const [part, id] = route.split('/'),
     p = byId[id]?.id ? byId[id] : null
   const wardrobe = part === 'wardrobe' && !!p
@@ -263,7 +253,13 @@ export default function Storefront({
   const total = cart.reduce((n, r) => n + r.qty * byId[r.sku].price, 0)
   const open = (newRoute) => {
     if (busy) return
-    if (!p) restore.current = newRoute === 'shop' ? 0 : window.scrollY
+    if (!p && !inStudio) {
+      restore.current = newRoute === 'shop' ? 0 : window.scrollY
+      returnItem.current =
+        newRoute.startsWith('product/') || newRoute.startsWith('wardrobe/')
+          ? newRoute.split('/')[1]
+          : null
+    }
     show('')
     note('')
     go(newRoute)
@@ -272,13 +268,14 @@ export default function Storefront({
     setCart(
       retrieve('bag').filter(
         (x) =>
+          typeof x?.sku === 'string' &&
           byId[x.sku]?.chart?.some((r) => r.label === x.size) &&
           Number.isInteger(x.qty) &&
           x.qty > 0 &&
           x.qty <= 9,
       ),
     )
-    fav(retrieve('star').filter((k) => !!byId[k]?.id))
+    fav(retrieve('star').filter((k) => typeof k === 'string' && !!byId[k]?.id))
     return () => {
       for (const x of stored.current) URL.revokeObjectURL(x.thumb)
       for (const k of Object.keys(cache.current)) {
@@ -289,20 +286,53 @@ export default function Storefront({
       }
     }
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     show('')
     note('')
     setPair([])
     if (prev.current !== route) {
+      prev.current = route
       if (part === 'shop') {
-        window.scrollTo(0, restore.current)
+        const y = restore.current
+        window.scrollTo(0, y)
+        if (returnItem.current && !requestSearch.current) {
+          const target = document.querySelector('[data-sku="' + returnItem.current + '"] .itemOpen')
+          target?.focus({ preventScroll: true })
+        }
+        returnItem.current = null
+        // The framework schedules its hash scroll for the next frame on WebKit.
+        // Settle before paint and cancel on a subsequent route change.
+        if (y > 0) {
+          const frame = requestAnimationFrame(() => {
+            if (window.scrollY === 0) window.scrollTo(0, y)
+          })
+          return () => cancelAnimationFrame(frame)
+        }
       } else {
         window.scrollTo(0, 0)
         document.getElementById('product-title')?.focus({ preventScroll: true })
       }
-      prev.current = route
     }
   }, [route])
+  useLayoutEffect(() => {
+    if (requestSearch.current && searching && route === 'shop') {
+      requestSearch.current = false
+      searchBox.current?.focus({ preventScroll: true })
+    }
+  }, [searching, route])
+  // A filter applied while deep in a grid must show its first matching row.
+  const filterKey = JSON.stringify([cat, occ, label, sort, query])
+  const lastFilter = useRef(filterKey)
+  useLayoutEffect(() => {
+    if (lastFilter.current === filterKey) return
+    lastFilter.current = filterKey
+    const anchor = listStart.current
+    if (route !== 'shop' || !anchor) return
+    const offset =
+      anchor.getBoundingClientRect().top -
+      document.querySelector('.siteHeader').getBoundingClientRect().bottom
+    if (offset < 0) window.scrollBy(0, offset)
+  }, [filterKey, route])
   function removePhotos(ids) {
     for (const x of stored.current.filter((v) => ids.includes(v.fingerprint)))
       URL.revokeObjectURL(x.thumb)
@@ -314,7 +344,7 @@ export default function Storefront({
     stored.current = stored.current.filter((x) => !ids.includes(x.fingerprint))
     keep(stored.current)
     setPair([])
-    setConsent(false)
+    for (const key of pending.keys()) if (ids.some((id) => key.includes(id))) pending.delete(key)
   }
   function addPhotos(list) {
     stored.current = list
@@ -362,7 +392,6 @@ export default function Storefront({
   function startTry(mine) {
     if (busy) return
     setPair(mine)
-    setConsent(false)
     load()
     show('render')
   }
@@ -379,9 +408,9 @@ export default function Storefront({
         (!favoriteOnly || stars.includes(x.id)) &&
         (!occ || x.occasions.includes(occ)) &&
         (!label || label === x.brand) &&
-        fold([x.brand, x.en, x.vi, tint(x, t), x.color, x.material].join(' ')).includes(
-          fold(query.trim()),
-        ),
+        fold(
+          [x.brand, x.en, x.vi, tint(x, t), x.color, x.material, fabric[x.material]].join(' '),
+        ).includes(fold(query.trim())),
     )
   if (sort !== 'edit')
     products.sort((a, b) => (sort === 'low' ? a.price - b.price : b.price - a.price))
@@ -402,570 +431,574 @@ export default function Storefront({
       <Heart fill={stars.includes(x.id) ? 'currentColor' : 'none'} />
     </button>
   )
-  const nav = (
-    <>
-      <button
-        aria-current="page"
-        className="shopNav"
-        onClick={() => {
-          reset()
-          open('shop')
-        }}
-      >
-        {t('Shop', 'Cửa hàng')}
-      </button>
-      <button onClick={() => open('studio')}>{t('Studio', 'Phối đồ')}</button>
-      <button
-        onClick={() => {
-          close()
-          stylist()
-        }}
-      >
-        <Sparkles />
-        {t('Ask stylist', 'Hỏi phối đồ')}
-      </button>
-      <button onClick={() => show('fit')}>
-        <Ruler />
-        {t('My fit', 'Số đo')}
-      </button>
-    </>
-  )
-  const tools = (
-    <>
-      <button className="language" onClick={language}>
-        {vi ? 'EN' : 'VI'}
-      </button>
-      <button
-        className="ico"
-        aria-label={t('Search', 'Tìm kiếm')}
-        aria-pressed={searching}
-        onClick={() => {
-          if (p) open('shop')
-          toggleSearch(!searching || !!p)
-          if (searching && !p) search('')
-        }}
-      >
-        <Search />
-      </button>
-      <button
-        className="ico"
-        aria-pressed={favoriteOnly}
-        aria-label={t('Saved pieces', 'Món đã lưu')}
-        onClick={() => {
-          reset()
-          only(!favoriteOnly)
-          open('shop')
-        }}
-      >
-        <Heart fill={favoriteOnly ? 'currentColor' : 'none'} />
-        {!!stars.length && <i>{stars.length}</i>}
-      </button>
-      <button className="ico" aria-label={drawerTitle.cart} onClick={() => show('cart')}>
-        <ShoppingBag />
-        {!!count && <i>{count}</i>}
-      </button>
-      <button className="ico mobile" aria-label={drawerTitle.menu} onClick={() => show('menu')}>
-        <Menu />
-      </button>
-    </>
-  )
+  const current = panel || (inStudio ? 'studio' : 'shop')
+  function activate(key) {
+    if (busy) return
+    close()
+    if (panel) {
+      dismissPanel()
+      if (key === current || key === route) return
+    }
+    switch (key) {
+      case 'home':
+        returnItem.current = null
+        if (inStudio) return studioActions.reset()
+        reset()
+        restore.current = 0
+        return open('shop')
+      case 'shop':
+        returnItem.current = null
+        if (!inStudio && !p) reset()
+        restore.current = 0
+        return open('shop')
+      case 'studio':
+        return open('studio')
+      case 'catalog':
+        return collection()
+      case 'chat':
+        return stylist()
+      case 'fit':
+        return inStudio ? studioActions.fit() : show('fit')
+      case 'menu':
+        return show('menu')
+      case 'search': {
+        const next = inStudio || !!p || !searching
+        requestSearch.current = next
+        if (!next) search('')
+        toggleSearch(next)
+        restore.current = 0
+        return open('shop')
+      }
+      case 'saved':
+        if (inStudio) return studioActions.saved()
+        returnItem.current = null
+        reset()
+        only(!favoriteOnly)
+        restore.current = 0
+        return open('shop')
+      case 'bag':
+        return inStudio ? studioActions.bag() : show('cart')
+    }
+  }
   return (
-    <div className="store">
-      <header>
-        <div className="bar">
-          <button
-            className="logo"
-            aria-label="Nếp"
-            onClick={() => {
-              reset()
-              open('shop')
-            }}
-          >
-            Nếp
-          </button>
-          <nav>{nav}</nav>
-          <div className="tools">{tools}</div>
-        </div>
-      </header>
-      <main id="store-main">
-        {!p ? (
-          <section aria-label={t('Product collection', 'Danh sách sản phẩm')}>
-            <div className="shopTitle">
-              <div>
-                <h1>
-                  {favoriteOnly ? (
-                    t('Saved pieces', 'Món đã lưu')
-                  ) : vi ? (
-                    <>
-                      Bộ <em>sưu tập</em>
-                    </>
-                  ) : (
-                    <>
-                      The <em>collection</em>
-                    </>
-                  )}
-                </h1>
-                <p>
-                  {t(
-                    'Choose a piece to pair with your clothes.',
-                    'Chọn một món rồi thử phối với đồ bạn đang có.',
-                  )}
-                </p>
-              </div>
-              <button
-                className="studioTeaser"
-                aria-label={t('Open outfit studio', 'Mở phòng phối đồ')}
-                onClick={() => open('studio')}
+    <>
+      <SiteHeader
+        {...{ t, vi, language, current, activate }}
+        studio={inStudio}
+        searching={route === 'shop' && searching}
+        favoriteOnly={!inStudio && favoriteOnly}
+        saved={inStudio ? studioActions.savedCount : stars.length}
+        bag={inStudio ? studioActions.purchaseCount : count}
+      />
+      <div className={inStudio ? 'studioDrawers' : 'store'}>
+        {!inStudio && (
+          <main id="store-main">
+            {!p ? (
+              <section
+                className="shopList"
+                aria-label={t('Product collection', 'Danh sách sản phẩm')}
               >
-                <span className="duo">
-                  <img src="/img/story.webp" alt="" />
-                  <img src="/img/evening.webp" alt="" />
-                </span>
-                <span>
-                  <small>{t('Outfit studio', 'Phòng phối đồ')}</small>
-                  <b>{t('Two looks, one change', 'Hai dịp, đổi một món')}</b>
-                </span>
-              </button>
-            </div>
-            {searching && (
-              <div className="storeSearch">
-                <Search />
-                <input
-                  type="search"
-                  value={query}
-                  autoFocus
-                  placeholder={t('Search by item, color or label', 'Tìm sản phẩm, màu hoặc hãng')}
-                  aria-label={t('Search products', 'Tìm sản phẩm')}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <button
-                  className="ico"
-                  aria-label={t('Close search', 'Đóng tìm kiếm')}
-                  onClick={() => {
-                    search('')
-                    toggleSearch(false)
-                  }}
-                >
-                  <X />
-                </button>
-              </div>
-            )}
-            <div className="catalogueBar">
-              <div className="catTabs" role="group" aria-label={t('Category', 'Danh mục')}>
-                {Object.entries(category).map(([k, v]) => (
-                  <button key={k} aria-pressed={cat === k} onClick={() => setCat(k)}>
-                    {t(...v)}
+                <div className="shopTitle">
+                  <div>
+                    <h1>
+                      {favoriteOnly ? (
+                        t('Saved pieces', 'Món đã lưu')
+                      ) : vi ? (
+                        <>
+                          Bộ <em>sưu tập</em>
+                        </>
+                      ) : (
+                        <>
+                          The <em>collection</em>
+                        </>
+                      )}
+                    </h1>
+                    <p>
+                      {t(
+                        'Choose a piece to pair with your clothes.',
+                        'Chọn một món rồi thử phối với đồ bạn đang có.',
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    className="studioTeaser"
+                    aria-label={t('Open outfit studio', 'Mở phòng phối đồ')}
+                    onClick={() => open('studio')}
+                  >
+                    <span className="duo">
+                      <img src="/img/story.webp" alt="" />
+                      <img src="/img/evening.webp" alt="" />
+                    </span>
+                    <span>
+                      <small>{t('Outfit studio', 'Phòng phối đồ')}</small>
+                      <b>{t('Two looks, one change', 'Hai dịp, đổi một món')}</b>
+                    </span>
                   </button>
-                ))}
-              </div>
-              <span className="foundCount" aria-live="polite">
-                {products.length} {t(products.length === 1 ? 'piece' : 'pieces', 'món')}
-              </span>
-              <button
-                onClick={() => show('filters')}
-                className="filterNav"
-                aria-label={drawerTitle.filters}
-              >
-                <SlidersHorizontal />
-                <span>{drawerTitle.filters}</span>
-                {(occ || label || sort !== 'edit') && <i />}
-              </button>
-            </div>
-            {(occ || label || favoriteOnly || sort !== 'edit') && (
-              <div className="chips">
-                {occ && (
-                  <button className="chip" onClick={() => setOcc('')}>
-                    {t(...occasions[occ])}
-                    <X />
-                  </button>
-                )}
-                {label && (
-                  <button className="chip" onClick={() => setLabel('')}>
-                    {label}
-                    <X />
-                  </button>
-                )}
-                <button className="link" onClick={reset}>
-                  {t('Clear filters', 'Bỏ bộ lọc')}
-                </button>
-              </div>
-            )}
-            {!products.length ? (
-              <div className="empty">
-                <Shirt />
-                <h2>
-                  {favoriteOnly
-                    ? t('No saved pieces here', 'Chưa có món đã lưu')
-                    : t('No matching pieces', 'Chưa có món phù hợp')}
-                </h2>
-                <button className="secondary" onClick={reset}>
-                  {t('View collection', 'Xem bộ sưu tập')}
-                </button>
-              </div>
-            ) : (
-              <div className="itemGrid">
-                {products.map((x, i) => (
-                  <article className="shopItem" key={x.id}>
-                    <button
-                      className="itemOpen"
-                      onClick={() => open('product/' + x.id)}
-                      aria-label={name(x)}
-                    >
-                      <div className="itemFrame">
-                        <img
-                          src={x.thumb}
-                          alt={name(x)}
-                          loading={i < 4 ? 'eager' : 'lazy'}
-                          fetchPriority={i < 2 ? 'high' : 'auto'}
-                        />
-                      </div>
-                      <span className="skuInfo">
-                        <small>{x.brand}</small>
-                        <strong>{name(x)}</strong>
-                        <span>{money(x.price)}</span>
-                        <i style={{ background: x.hex }} title={tint(x, t)} />
-                      </span>
-                    </button>
-                    {heart(x)}
-                    <button
-                      className="quickPair"
-                      aria-label={t('Pair with my clothes · ', 'Phối với đồ của mình · ') + name(x)}
-                      onClick={() => open('wardrobe/' + x.id)}
-                    >
-                      <Camera />
-                      <span>{t('Pair', 'Phối')}</span>
-                    </button>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        ) : (
-          <>
-            <div className="crumbs">
-              <button onClick={() => open(wardrobe ? 'product/' + id : 'shop')}>
-                <ChevronLeft />
-                {wardrobe ? name(p) : t('Collection', 'Bộ sưu tập')}
-              </button>
-              <span>/</span>
-              <span>{wardrobe ? t('Your wardrobe', 'Đồ của bạn') : name(p)}</span>
-            </div>
-            {wardrobe ? (
-              <Wardrobe
-                key={id}
-                t={t}
-                p={p}
-                owned={kept}
-                mode={trial.mode}
-                save={addPhotos}
-                remove={removePhotos}
-                onTry={startTry}
-                cache={cache.current}
-                onProduct={() => open('product/' + id)}
-              />
-            ) : (
-              <div className="pdp">
-                <div className="detailFrame">
-                  <img src={p.image} alt={name(p)} fetchPriority="high" />
-                  {heart(p)}
                 </div>
-                <div className="detailCopy">
-                  <small>{p.brand}</small>
-                  <h1 id="product-title" tabIndex={-1}>
-                    {name(p)}
-                  </h1>
-                  <div className="detailPrice">
-                    <b>{money(p.price)}</b>
-                    <span>
-                      <i style={{ background: p.hex }} />
-                      {tint(p, t)}
-                    </span>
-                  </div>
-                  <button className="pairCTA" onClick={() => open('wardrobe/' + id)}>
-                    <span className="lens">
-                      <ScanLine />
-                    </span>
-                    <span>
-                      <b>{t('Pair with my clothes', 'Phối với đồ của mình')}</b>
-                      <span>{t('Take or upload 1–2 photos', 'Chụp hoặc chọn ảnh 1–2 món')}</span>
-                    </span>
-                    <Camera />
-                  </button>
-                  <p className="desc">{t(...descriptions[id])}</p>
-                  <div className="sizeTop">
-                    <b>
-                      {t('Size', 'Cỡ')}
-                      {size ? ' · ' + size : ''}
-                    </b>
-                    <button className="link" onClick={() => show('fit')}>
-                      <Ruler />
-                      {t('Find my size', 'Tìm cỡ của tôi')}
+                {searching && (
+                  <div className="storeSearch">
+                    <Search />
+                    <input
+                      ref={searchBox}
+                      type="search"
+                      value={query}
+                      placeholder={t('Search by item, color or label', 'Tìm sản phẩm, màu hoặc hãng')}
+                      aria-label={t('Search products', 'Tìm sản phẩm')}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                    <button
+                      className="ico"
+                      aria-label={t('Close search', 'Đóng tìm kiếm')}
+                      onClick={() => {
+                        search('')
+                        toggleSearch(false)
+                      }}
+                    >
+                      <X />
                     </button>
                   </div>
-                  <div className="sizeOptions" id="store-sizes" tabIndex={-1}>
-                    {p.chart.map((x) => (
-                      <button
-                        key={x.label}
-                        aria-pressed={x.label === size}
-                        onClick={() => {
-                          setSize(id, x.label)
-                          note('')
-                        }}
-                      >
-                        {x.label}
+                )}
+                <div className="catalogueStart" ref={listStart} aria-hidden="true" />
+                <div className="catalogueBar">
+                  <div className="catTabs" role="group" aria-label={t('Category', 'Danh mục')}>
+                    {Object.entries(category).map(([k, v]) => (
+                      <button key={k} aria-pressed={cat === k} onClick={() => setCat(k)}>
+                        {t(...v)}
                       </button>
                     ))}
                   </div>
-                  {advice.state === 'conflict' ? (
-                    <p className="warning">
-                      {t(
-                        'No size matches every saved measurement. Check the chart before choosing.',
-                        'Chưa có cỡ khớp tất cả số đo đã lưu. Hãy xem bảng cỡ trước khi chọn.',
-                      )}
-                    </p>
-                  ) : (
-                    advice.row && (
-                      <p className="fitTip">
-                        {t('Suggested', 'Gợi ý')} <b>{advice.row.label}</b> ·{' '}
-                        {advice.details
-                          .map((x) => t(...labels[x.field]) + ' ' + x.range.join('–') + ' cm')
-                          .join(' · ')}
-                      </p>
-                    )
-                  )}
-                  {msg && (
-                    <p className="warning" role="alert">
-                      {msg}
-                    </p>
-                  )}
-                  <button className="primary wide addLine" onClick={add}>
-                    <ShoppingBag />
-                    {t('Add to bag', 'Thêm vào giỏ')}
+                  <span className="foundCount" aria-live="polite">
+                    {products.length} {t(products.length === 1 ? 'piece' : 'pieces', 'món')}
+                  </span>
+                  <button
+                    onClick={() => show('filters')}
+                    className="filterNav"
+                    aria-label={drawerTitle.filters}
+                  >
+                    <SlidersHorizontal />
+                    <span>{drawerTitle.filters}</span>
+                    {(occ || label || sort !== 'edit') && <i />}
                   </button>
-                  <div className="secondaryRow">
-                    <button className="link" onClick={() => startTry([])}>
-                      <Camera />
-                      {t('Try this item', 'Thử riêng món này')}
-                    </button>
-                    <button className="link" onClick={() => studio(p)}>
-                      <Layers />
-                      {t('Complete the look', 'Phối trọn bộ')}
-                    </button>
-                  </div>
-                  <details className="shopChart">
-                    <summary>{t('Size chart', 'Bảng cỡ')} · cm</summary>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t('Size', 'Cỡ')}</th>
-                          {[...dims(p.category), 'length'].map((k) => (
-                            <th key={k}>{t(...labels[k])}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {p.chart.map((r) => (
-                          <tr key={r.label}>
-                            <td>{r.label}</td>
-                            {dims(p.category).map((k) => (
-                              <td key={k}>{r[k].join('–')}</td>
-                            ))}
-                            <td>{r.length}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </details>
-                  <div className="detailsEnd">
-                    {t(p.material, fabric[p.material] || p.material)} · {t(...labels[p.fit])} ·{' '}
-                    {p.occasions.map((k) => t(...occasions[k])).join(', ')}
-                  </div>
                 </div>
+                {(occ || label || favoriteOnly || sort !== 'edit') && (
+                  <div className="chips">
+                    {occ && (
+                      <button className="chip" onClick={() => setOcc('')}>
+                        {t(...occasions[occ])}
+                        <X />
+                      </button>
+                    )}
+                    {label && (
+                      <button className="chip" onClick={() => setLabel('')}>
+                        {label}
+                        <X />
+                      </button>
+                    )}
+                    <button className="link" onClick={reset}>
+                      {t('Clear filters', 'Bỏ bộ lọc')}
+                    </button>
+                  </div>
+                )}
+                {!products.length ? (
+                  <div className="empty">
+                    <Shirt />
+                    <h2>
+                      {favoriteOnly
+                        ? t('No saved pieces here', 'Chưa có món đã lưu')
+                        : t('No matching pieces', 'Chưa có món phù hợp')}
+                    </h2>
+                    <button className="secondary" onClick={reset}>
+                      {t('View collection', 'Xem bộ sưu tập')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="itemGrid">
+                    {products.map((x, i) => (
+                      <article className="shopItem" key={x.id} data-sku={x.id}>
+                        <button
+                          className="itemOpen"
+                          onClick={() => open('product/' + x.id)}
+                          aria-label={name(x)}
+                        >
+                          <div className="itemFrame">
+                            <img
+                              src={x.thumb}
+                              alt={name(x)}
+                              loading={i < 4 ? 'eager' : 'lazy'}
+                              fetchPriority={i < 2 ? 'high' : 'auto'}
+                            />
+                          </div>
+                          <span className="skuInfo">
+                            <small>{x.brand}</small>
+                            <strong>{name(x)}</strong>
+                            <span>{money(x.price)}</span>
+                            <i style={{ background: x.hex }} title={tint(x, t)} />
+                          </span>
+                        </button>
+                        {heart(x)}
+                        <button
+                          className="quickPair"
+                          aria-label={
+                            t('Pair with my clothes · ', 'Phối với đồ của mình · ') + name(x)
+                          }
+                          onClick={() => open('wardrobe/' + x.id)}
+                        >
+                          <Camera />
+                          <span>{t('Pair', 'Phối')}</span>
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <>
+                <div className="crumbs">
+                  <button onClick={() => open(wardrobe ? 'product/' + id : 'shop')}>
+                    <ChevronLeft />
+                    {wardrobe ? name(p) : t('Collection', 'Bộ sưu tập')}
+                  </button>
+                  <span>/</span>
+                  <span>{wardrobe ? t('Your wardrobe', 'Đồ của bạn') : name(p)}</span>
+                </div>
+                {wardrobe ? (
+                  <Wardrobe
+                    key={id}
+                    covered={overlayOpen || !!drawer}
+                    t={t}
+                    p={p}
+                    owned={kept}
+                    mode={trial.mode}
+                    pending={pending}
+                    save={addPhotos}
+                    remove={removePhotos}
+                    onTry={startTry}
+                    cache={cache.current}
+                    onProduct={() => open('product/' + id)}
+                  />
+                ) : (
+                  <div className="pdp">
+                    <div className="detailFrame">
+                      <img src={p.image} alt={name(p)} fetchPriority="high" />
+                      {heart(p)}
+                    </div>
+                    <div className="detailCopy">
+                      <small>{p.brand}</small>
+                      <h1 id="product-title" tabIndex={-1}>
+                        {name(p)}
+                      </h1>
+                      <div className="detailPrice">
+                        <b>{money(p.price)}</b>
+                        <span>
+                          <i style={{ background: p.hex }} />
+                          {tint(p, t)}
+                        </span>
+                      </div>
+                      <button className="pairCTA" onClick={() => open('wardrobe/' + id)}>
+                        <span className="lens">
+                          <ScanLine />
+                        </span>
+                        <span>
+                          <b>{t('Pair with my clothes', 'Phối với đồ của mình')}</b>
+                          <span>{t('Take or upload 1–2 photos', 'Chụp hoặc chọn ảnh 1–2 món')}</span>
+                        </span>
+                        <Camera />
+                      </button>
+                      <p className="desc">{t(...descriptions[id])}</p>
+                      <div className="sizeTop">
+                        <b>
+                          {t('Size', 'Cỡ')}
+                          {size ? ' · ' + size : ''}
+                        </b>
+                        <button className="link" onClick={() => show('fit')}>
+                          <Ruler />
+                          {t('Find my size', 'Tìm cỡ của tôi')}
+                        </button>
+                      </div>
+                      <div className="sizeOptions" id="store-sizes" tabIndex={-1}>
+                        {p.chart.map((x) => (
+                          <button
+                            key={x.label}
+                            aria-pressed={x.label === size}
+                            onClick={() => {
+                              setSize(id, x.label)
+                              note('')
+                            }}
+                          >
+                            {x.label}
+                          </button>
+                        ))}
+                      </div>
+                      {advice.state === 'conflict' ? (
+                        <p className="warning">
+                          {t(
+                            'No size matches every saved measurement. Check the chart before choosing.',
+                            'Chưa có cỡ khớp tất cả số đo đã lưu. Hãy xem bảng cỡ trước khi chọn.',
+                          )}
+                        </p>
+                      ) : (
+                        advice.row && (
+                          <p className="fitTip">
+                            {t('Suggested', 'Gợi ý')} <b>{advice.row.label}</b> ·{' '}
+                            {advice.details
+                              .map((x) => t(...labels[x.field]) + ' ' + x.range.join('–') + ' cm')
+                              .join(' · ')}
+                          </p>
+                        )
+                      )}
+                      {msg && (
+                        <p className="warning" role="alert">
+                          {msg}
+                        </p>
+                      )}
+                      <button className="primary wide addLine" onClick={add}>
+                        <ShoppingBag />
+                        {t('Add to bag', 'Thêm vào giỏ')}
+                      </button>
+                      <div className="secondaryRow">
+                        <button className="link" onClick={() => startTry([])}>
+                          <Camera />
+                          {t('Try this item', 'Thử riêng món này')}
+                        </button>
+                        <button className="link" onClick={() => studio(p)}>
+                          <Layers />
+                          {t('Complete the look', 'Phối trọn bộ')}
+                        </button>
+                      </div>
+                      <details className="shopChart">
+                        <summary>{t('Size chart', 'Bảng cỡ')} · cm</summary>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t('Size', 'Cỡ')}</th>
+                              {[...dims(p.category), 'length'].map((k) => (
+                                <th key={k}>{t(...labels[k])}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {p.chart.map((r) => (
+                              <tr key={r.label}>
+                                <td>{r.label}</td>
+                                {dims(p.category).map((k) => (
+                                  <td key={k}>{r[k].join('–')}</td>
+                                ))}
+                                <td>{r.length}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </details>
+                      <div className="detailsEnd">
+                        {t(p.material, fabric[p.material] || p.material)} · {t(...labels[p.fit])} ·{' '}
+                        {p.occasions.map((k) => t(...occasions[k])).join(', ')}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+            <footer>
+              <span>
+                Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập mẫu · Nhãn hàng hư cấu')}
+              </span>
+              <button className="link" onClick={brand}>
+                {t('For labels', 'Cho thương hiệu')}
+              </button>
+              {(photo || kept.length > 0) && (
+                <button className="link" onClick={clearAll}>
+                  <Trash2 />
+                  {t('Clear photos & previews', 'Xóa ảnh và kết quả')}
+                </button>
+              )}
+            </footer>
+          </main>
+        )}
+        {drawer && (
+          <Sheet key={drawer} close={close} title={drawerTitle[drawer]} t={t}>
+            {drawer === 'menu' && (
+              <div className="menulist">
+                <NavigationLinks {...{ t, current, activate }} menu />
+                <button
+                  onClick={() => {
+                    close()
+                    brand()
+                  }}
+                >
+                  {t('For labels', 'Cho thương hiệu')}
+                </button>
               </div>
             )}
-          </>
-        )}
-        <footer>
-          <span>
-            Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập mẫu · Nhãn hàng hư cấu')}
-          </span>
-          <button className="link" onClick={brand}>
-            {t('For labels', 'Cho thương hiệu')}
-          </button>
-          {(photo || kept.length > 0) && (
-            <button className="link" onClick={clearAll}>
-              <Trash2 />
-              {t('Clear photos & previews', 'Xóa ảnh và kết quả')}
-            </button>
-          )}
-        </footer>
-      </main>
-      {drawer && (
-        <Sheet key={drawer} close={close} title={drawerTitle[drawer]} t={t}>
-          {drawer === 'menu' && <div className="menulist">{nav}</div>}
-          {drawer === 'fit' && <Measurements {...{ t, body, update, close }} />}
-          {drawer === 'filters' && (
-            <>
-              <h3>{t('Occasion', 'Dịp')}</h3>
-              <div className="chips">
-                {Object.entries(occasions).map(([k, v]) => (
-                  <button
-                    key={k}
-                    className="chip"
-                    aria-pressed={occ === k}
-                    onClick={() => setOcc(occ === k ? '' : k)}
-                  >
-                    {t(...v)}
+            {drawer === 'fit' && <Measurements {...{ t, body, update, close }} />}
+            {drawer === 'filters' && (
+              <>
+                <h3>{t('Occasion', 'Dịp')}</h3>
+                <div className="chips">
+                  {Object.entries(occasions).map(([k, v]) => (
+                    <button
+                      key={k}
+                      className="chip"
+                      aria-pressed={occ === k}
+                      onClick={() => setOcc(occ === k ? '' : k)}
+                    >
+                      {t(...v)}
+                    </button>
+                  ))}
+                </div>
+                <h3>{t('Label', 'Thương hiệu')}</h3>
+                <div className="chips">
+                  {[...new Set(catalog.map((x) => x.brand))].map((k) => (
+                    <button
+                      key={k}
+                      className="chip"
+                      aria-pressed={label === k}
+                      onClick={() => setLabel(label === k ? '' : k)}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                <label>
+                  {t('Sort by', 'Sắp xếp')}
+                  <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                    <option value="edit">{t('Featured', 'Nổi bật')}</option>
+                    <option value="low">{t('Price low to high', 'Giá tăng dần')}</option>
+                    <option value="high">{t('Price high to low', 'Giá giảm dần')}</option>
+                  </select>
+                </label>
+                <div className="flex">
+                  <button className="secondary" onClick={reset}>
+                    {t('Clear', 'Xóa lọc')}
                   </button>
-                ))}
-              </div>
-              <h3>{t('Label', 'Thương hiệu')}</h3>
-              <div className="chips">
-                {[...new Set(catalog.map((x) => x.brand))].map((k) => (
-                  <button
-                    key={k}
-                    className="chip"
-                    aria-pressed={label === k}
-                    onClick={() => setLabel(label === k ? '' : k)}
-                  >
-                    {k}
+                  <button className="primary grow" onClick={close}>
+                    {t('View', 'Xem')} {products.length} {t('pieces', 'món')}
                   </button>
-                ))}
-              </div>
-              <label>
-                {t('Sort by', 'Sắp xếp')}
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="edit">{t('Featured', 'Nổi bật')}</option>
-                  <option value="low">{t('Price low to high', 'Giá tăng dần')}</option>
-                  <option value="high">{t('Price high to low', 'Giá giảm dần')}</option>
-                </select>
-              </label>
-              <div className="flex">
-                <button className="secondary" onClick={reset}>
-                  {t('Clear', 'Xóa lọc')}
-                </button>
-                <button className="primary grow" onClick={close}>
-                  {t('View', 'Xem')} {products.length} {t('pieces', 'món')}
-                </button>
-              </div>
-            </>
-          )}
-          {drawer === 'cart' && (
-            <>
-              {count ? (
-                <>
-                  <p>
-                    {t(
-                      'Only store items are in your bag. Your own clothes are free to pair.',
-                      'Giỏ chỉ tính sản phẩm của cửa hàng. Đồ bạn mang vào phối không tính tiền.',
-                    )}
-                  </p>
-                  {cart.map((x) => {
-                    const it = byId[x.sku],
-                      others = cart.filter((y) => y !== x),
-                      adjust = (qty) => updateBag(cart.map((r) => (r === x ? { ...r, qty } : r)))
-                    return (
-                      <div className="bagRow" key={it.id + x.size}>
-                        <button onClick={() => open('product/' + it.id)}>
-                          <img src={it.thumb} alt={name(it)} />
-                        </button>
-                        <div>
-                          <small>{it.brand}</small>
-                          <b>
-                            {name(it)} · {x.size}
-                          </b>
-                          <p>{money(x.qty * it.price)}</p>
-                          <div className="bagQty">
-                            <button
-                              aria-label={t('Decrease quantity', 'Bớt một')}
-                              disabled={x.qty === 1}
-                              onClick={() => adjust(x.qty - 1)}
+                </div>
+              </>
+            )}
+            {drawer === 'cart' && (
+              <>
+                {count ? (
+                  <>
+                    <p>
+                      {t(
+                        'Only store items are in your bag. Your own clothes are free to pair.',
+                        'Giỏ chỉ tính sản phẩm của cửa hàng. Đồ bạn mang vào phối không tính tiền.',
+                      )}
+                    </p>
+                    {cart.map((x) => {
+                      const it = byId[x.sku],
+                        others = cart.filter((y) => y !== x),
+                        adjust = (qty) => updateBag(cart.map((r) => (r === x ? { ...r, qty } : r)))
+                      return (
+                        <div className="bagRow" key={it.id + x.size}>
+                          <button onClick={() => open('product/' + it.id)}>
+                            <img src={it.thumb} alt={name(it)} />
+                          </button>
+                          <div>
+                            <small>{it.brand}</small>
+                            <b>
+                              {name(it)} · {x.size}
+                            </b>
+                            <p>{money(x.qty * it.price)}</p>
+                            <div className="bagQty">
+                              <button
+                                aria-label={t('Decrease quantity', 'Bớt một')}
+                                disabled={x.qty === 1}
+                                onClick={() => adjust(x.qty - 1)}
+                              >
+                                <Minus />
+                              </button>
+                              {x.qty}
+                              <button
+                                aria-label={t('Increase quantity', 'Thêm một')}
+                                disabled={x.qty === 9}
+                                onClick={() => adjust(x.qty + 1)}
+                              >
+                                <Plus />
+                              </button>
+                              <button
+                                aria-label={t('Remove ', 'Xóa ') + name(it)}
+                                onClick={() => updateBag(others)}
+                              >
+                                <Trash2 />
+                              </button>
+                            </div>
+                            <a
+                              className="link"
+                              href={
+                                it.url +
+                                '?lang=' +
+                                (vi ? 'vi' : 'en') +
+                                '&from=shop&size=' +
+                                encodeURIComponent(x.size)
+                              }
+                              target="_blank"
+                              rel="noreferrer"
                             >
-                              <Minus />
-                            </button>
-                            {x.qty}
-                            <button
-                              aria-label={t('Increase quantity', 'Thêm một')}
-                              disabled={x.qty === 9}
-                              onClick={() => adjust(x.qty + 1)}
-                            >
-                              <Plus />
-                            </button>
-                            <button
-                              aria-label={t('Remove ', 'Xóa ') + name(it)}
-                              onClick={() => updateBag(others)}
-                            >
-                              <Trash2 />
-                            </button>
+                              {t('View at label', 'Xem tại hãng')} <ExternalLink />
+                            </a>
                           </div>
-                          <a
-                            className="link"
-                            href={it.url + '?lang=' + (vi ? 'vi' : 'en') + '&size=' + x.size}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {t('View at label', 'Xem tại hãng')} <ExternalLink />
-                          </a>
                         </div>
-                      </div>
-                    )
-                  })}
-                  <div className="bagTotal">
-                    <b>{t('Total', 'Tổng cộng')}</b>
-                    <b>{money(total)}</b>
+                      )
+                    })}
+                    <div className="bagTotal">
+                      <b>{t('Total', 'Tổng cộng')}</b>
+                      <b>{money(total)}</b>
+                    </div>
+                    <p className="muted">
+                      {t(
+                        'Demo stores only. No payment will be taken.',
+                        'Cửa hàng mẫu, không nhận thanh toán.',
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <div className="empty">
+                    <ShoppingBag />
+                    <h2>{t('Your bag is empty', 'Giỏ của bạn đang trống')}</h2>
                   </div>
-                  <p className="muted">
-                    {t(
-                      'Demo stores only. No payment will be taken.',
-                      'Cửa hàng mẫu, không nhận thanh toán.',
-                    )}
-                  </p>
-                </>
-              ) : (
-                <div className="empty">
-                  <ShoppingBag />
-                  <h2>{t('Your bag is empty', 'Giỏ của bạn đang trống')}</h2>
-                </div>
-              )}
-              <button className="primary wide" onClick={() => open('shop')}>
-                {t('Continue shopping', 'Tiếp tục mua sắm')}
-              </button>
-            </>
-          )}
-          {drawer === 'render' && p && (
-            <>
-              {!busy && (
-                <div className="anchorItem">
-                  <img src={p.thumb} alt={name(p)} />
-                  <div>
-                    <small>{p.brand}</small>
-                    <b>
-                      {name(p)}
-                      {size ? ' · ' + size : ''}
-                    </b>
-                    <span>{money(p.price)}</span>
+                )}
+                <button className="primary wide" onClick={() => open('shop')}>
+                  {t('Continue shopping', 'Tiếp tục mua sắm')}
+                </button>
+              </>
+            )}
+            {drawer === 'render' && p && (
+              <>
+                {!busy && (
+                  <div className="anchorItem">
+                    <img src={p.thumb} alt={name(p)} />
+                    <div>
+                      <small>{p.brand}</small>
+                      <b>
+                        {name(p)}
+                        {size ? ' · ' + size : ''}
+                      </b>
+                      <span>{money(p.price)}</span>
+                    </div>
                   </div>
-                </div>
-              )}
-              <Try
-                {...trial}
-                cache={cache.current}
-                ids={[p.id]}
-                personal={pair}
-                shopping
-                addons={[]}
-                setAddons={() => {}}
-                reloadMode={load}
-                onFinish={finish}
-                onBag={
-                  size && cart.find((x) => x.sku === id && x.size === size)?.qty !== 9 ? add : null
-                }
-                open={show}
-              />
-            </>
-          )}
-        </Sheet>
-      )}
-    </div>
+                )}
+                <Try
+                  {...trial}
+                  cache={cache.current}
+                  ids={[p.id]}
+                  personal={pair}
+                  shopping
+                  addons={[]}
+                  setAddons={() => {}}
+                  reloadMode={load}
+                  onFinish={finish}
+                  onBag={
+                    size && cart.find((x) => x.sku === id && x.size === size)?.qty !== 9 ? add : null
+                  }
+                  open={show}
+                />
+              </>
+            )}
+          </Sheet>
+        )}
+      </div>
+    </>
   )
 }

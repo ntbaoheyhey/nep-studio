@@ -4,7 +4,6 @@ import { Without, Strategy } from './options'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Sparkles,
-  ShoppingBag,
   Heart,
   SlidersHorizontal,
   ArrowLeftRight,
@@ -12,23 +11,12 @@ import {
   Plus,
   Check,
   Camera,
-  Bookmark,
   GalleryHorizontalEnd,
-  Layers,
   RefreshCcw,
-  Shirt,
-  Menu,
-  Scale,
-  Globe,
-  ChevronDown,
-  Sun,
-  Moon,
-  BriefcaseBusiness,
-  MessageCircle,
   Trash2,
   ExternalLink,
 } from 'lucide-react'
-import { catalog, byId, labels, occasions, featured } from '../lib/catalog.mjs'
+import { byId, labels, occasions, featured, fabric } from '../lib/catalog.mjs'
 import { plan, advise, cost, total, unique, layers } from '../lib/engine.mjs'
 import {
   Sheet,
@@ -46,7 +34,10 @@ import { Brand, Try } from './forms'
 import { post } from '../lib/try.mjs'
 function read(k, d) {
   try {
-    return JSON.parse(localStorage.getItem('nep:' + k)) ?? d
+    const value = JSON.parse(localStorage.getItem('nep:' + k))
+    if (value == null || typeof value !== typeof d || Array.isArray(value) !== Array.isArray(d))
+      return d
+    return value
   } catch {
     return d
   }
@@ -147,24 +138,61 @@ export default function Home() {
     [which, W] = useState('')
   const [addons, setAddons] = useState([])
   const [photo, setPhoto] = useState(null),
-    [consent, C] = useState(false),
     [code, J] = useState(''),
     [mode, setMode] = useState({ live: false, available: 0 }),
     [busy, setBusy] = useState(false)
   const [, tick] = useState(0),
     refresh = () => tick((x) => x + 1),
-    cache = useRef({})
+    cache = useRef({}),
+    pending = useRef(new Map())
   const load = () =>
     fetch('/api/mode', { cache: 'no-store' })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw Error('OFFLINE')
+        return r.json()
+      })
       .then(setMode)
       .catch(() => setMode({ live: false, available: 0 }))
   useEffect(() => {
     V(read('vi', navigator.language.toLowerCase().startsWith('vi')))
-    B(read('profile', {}))
-    save(read('saved', []))
-    O(read('owned', []))
-    sel(read('selected', {}))
+    // Old catalogue entries and stale browser storage should never break a new visit.
+    const profile = read('profile', {})
+    B(
+      Object.fromEntries(
+        Object.entries(profile).filter(([field, value]) =>
+          field === 'fit'
+            ? ['slim', 'regular', 'relaxed'].includes(value)
+            : ['chest', 'waist', 'hips'].includes(field) &&
+              ['number', 'string'].includes(typeof value) &&
+              Number(value) >= 30 &&
+              Number(value) <= 240,
+        ),
+      ),
+    )
+    save(
+      read('saved', [])
+        .filter(
+          (look) =>
+            Array.isArray(look?.a) &&
+            [2, 3].includes(look.a.length) &&
+            look.a.every(
+              (id, i) =>
+                typeof id === 'string' && byId[id]?.category === ['bottom', 'top', 'outer'][i],
+            ) &&
+            typeof look.first === 'string' &&
+            Object.hasOwn(occasions, look.first),
+        )
+        .slice(0, 18)
+        .map(({ a, first }) => ({ a, first, b: [], second: '' })),
+    )
+    O(read('owned', []).filter((id) => typeof id === 'string' && !!byId[id]?.id))
+    sel(
+      Object.fromEntries(
+        Object.entries(read('selected', {})).filter(([id, size]) =>
+          byId[id]?.chart?.some((row) => row.label === size),
+        ),
+      ),
+    )
     load()
   }, [])
   useEffect(() => {
@@ -256,7 +284,7 @@ export default function Home() {
     addons.forEach((a) => URL.revokeObjectURL(a.thumb))
     setAddons([])
     setPhoto(null)
-    C(false)
+    pending.current.clear()
     J('')
     post('erase').catch(() => {})
   }
@@ -303,7 +331,6 @@ export default function Home() {
     try: t('Try on me', 'Thử trên ảnh'),
     saved: t('Saved looks', 'Bộ đã lưu'),
     item: which ? name(which) : '',
-    menu: t('Studio menu', 'Trình đơn'),
   }
   function tryOn() {
     if (conflict || budgetIssue) {
@@ -319,30 +346,7 @@ export default function Home() {
   }
   const conflict = all.find((id) => advise(byId[id], body).state === 'conflict')
   const budgetIssue = q.budget != null && q.budget !== '' && moneyTotal > q.budget
-  const actions = (
-    <>
-      <button
-        onClick={() => {
-          close()
-          go('shop')
-        }}
-      >
-        {t('Shop', 'Cửa hàng')}
-      </button>
-      <button onClick={() => catalogFor('')}>
-        <Shirt />
-        {t('Collection', 'Bộ sưu tập')}
-      </button>
-      <button onClick={() => M('chat')}>
-        <Sparkles />
-        {t('Ask stylist', 'Hỏi phối đồ')}
-      </button>
-      <button onClick={() => M('profile')}>
-        <Ruler />
-        {t('My fit', 'Số đo')}
-      </button>
-    </>
-  )
+  const panel = modal === 'chat' || (modal === 'catalog' && !swap) ? modal : ''
   const compare = (a, k, on, label) =>
     a?.length ? (
       <article>
@@ -357,79 +361,54 @@ export default function Home() {
     ) : null
   return (
     <>
-      {!inStudio && (
-        <Storefront
-          route={route}
-          go={go}
-          t={t}
-          vi={vi}
-          language={() => {
-            V(!vi)
-            store('vi', !vi)
-          }}
-          stylist={() => M('chat')}
-          studio={studioProduct}
-          brand={() => M('brand')}
-          tint={tint}
-          fit={{ body, update, selected, setSize }}
-          trial={{
-            t,
-            photo,
-            changePhoto: (f) => {
-              if (photo) erase()
-              setPhoto(f)
-            },
-            erase,
-            cache,
-            refresh,
-            busy,
-            setBusy,
-            mode,
-            load,
-            consent,
-            setConsent: C,
-            code,
-            setCode: J,
-          }}
-        />
-      )}
+      <Storefront
+        inStudio={inStudio}
+        overlayOpen={!!modal}
+        panel={panel}
+        dismissPanel={close}
+        collection={() => catalogFor('')}
+        studioActions={{
+          reset: () => apply({}, featured),
+          fit: () => M('profile'),
+          saved: () => M('saved'),
+          bag: () => M('bag'),
+          savedCount: saved.length,
+          purchaseCount: purchase.length,
+        }}
+        route={route}
+        go={go}
+        t={t}
+        vi={vi}
+        language={() => {
+          V(!vi)
+          store('vi', !vi)
+        }}
+        stylist={() => M('chat')}
+        studio={studioProduct}
+        brand={() => M('brand')}
+        tint={tint}
+        fit={{ body, update, selected, setSize }}
+        trial={{
+          t,
+          photo,
+          changePhoto: (f) => {
+            if (photo) erase()
+            setPhoto(f)
+          },
+          erase,
+          cache,
+          refresh,
+          busy,
+          setBusy,
+          mode,
+          load,
+          pending: pending.current,
+          code,
+          setCode: J,
+        }}
+      />
       {inStudio && (
         <>
-          <header>
-            <div className="bar">
-              <button className="logo" aria-label="Nếp" onClick={() => apply({}, featured)}>
-                Nếp
-              </button>
-              <nav>
-                <button className="current" onClick={() => apply({}, featured)}>
-                  {t('Studio', 'Phối đồ')}
-                </button>
-                {actions}
-              </nav>
-              <div className="tools">
-                <button
-                  className="language"
-                  onClick={() => {
-                    V(!vi)
-                    store('vi', !vi)
-                  }}
-                >
-                  {vi ? 'EN' : 'VI'}
-                </button>
-                <button className="ico" aria-label={headings.saved} onClick={() => M('saved')}>
-                  <Heart />
-                  {saved.length > 0 && <i>{saved.length}</i>}
-                </button>
-                <button className="ico" aria-label={headings.bag} onClick={() => M('bag')}>
-                  <ShoppingBag />
-                  <i>{purchase.length}</i>
-                </button>
-                <button className="ico mobile" aria-label={headings.menu} onClick={() => M('menu')}>
-                  <Menu />
-                </button>
-              </div>
-            </div>
-          </header>
           <main>
             <div className="studio">
               <div className="visual">
@@ -637,13 +616,8 @@ export default function Home() {
           close={close}
           t={t}
           big={['compare', 'catalog'].includes(modal)}
+          panel={panel}
         >
-          {modal === 'menu' && (
-            <div className="menulist">
-              {actions}
-              <button onClick={() => M('brand')}>{headings.brand}</button>
-            </div>
-          )}
           {['plan', 'chat'].includes(modal) && (
             <Planner
               look={look}
@@ -703,13 +677,13 @@ export default function Home() {
               addons={addons}
               setAddons={setAddons}
               reloadMode={load}
-              {...{ t, ids, photo, consent, code, erase, mode, refresh, busy, setBusy }}
+              {...{ t, ids, photo, code, erase, mode, refresh, busy, setBusy }}
               cache={cache.current}
               changePhoto={(f) => {
                 if (photo) erase()
                 setPhoto(f)
               }}
-              setConsent={C}
+              pending={pending.current}
               setCode={J}
               open={M}
             />
@@ -866,7 +840,8 @@ export default function Home() {
                       </div>
                     </div>
                     <p>
-                      {tint(p, t)} · {t(...labels[p.fit])} · {p.material}
+                      {tint(p, t)} · {t(...labels[p.fit])} ·{' '}
+                      {t(p.material, fabric[p.material] || p.material)}
                     </p>
                     <p>{why(p, ids.includes(id) ? ids : look[side === 'a' ? 'b' : 'a'], oc, t)}</p>
                     <button

@@ -1,0 +1,446 @@
+/* The spacer and fixed bar use the same dimensions, even before hydration. */
+:root {
+  --chrome-bg: #fffefa;
+  --brand-row: 72px;
+  --links-row: 0px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --mast-height: calc(var(--safe-top) + var(--brand-row) + var(--links-row) + 1px);
+  --rail-height: 52px;
+  --gutter-width: min(1240px, 90vw);
+  --rail-offset: var(--mast-height);
+}
+html {
+  scrollbar-gutter: stable;
+  scroll-padding-top: calc(var(--rail-offset) + 12px);
+}
+html:has(.store main) {
+  scroll-padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+html:has(.catalogueBar),
+html:has(.crumbs) {
+  --rail-offset: calc(var(--mast-height) + var(--rail-height));
+}
+.mastSlot,
+.siteHeader {
+  height: var(--mast-height);
+}
+.siteHeader {
+  position: fixed;
+  z-index: 50;
+  inset: 0 0 auto;
+  padding-top: var(--safe-top);
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--rule);
+}
+.siteHeader .bar,
+.store main,
+main:has(> .studio) {
+  width: var(--gutter-width);
+}
+.siteHeader .bar {
+  height: calc(var(--brand-row) + var(--links-row));
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(75px, 1fr) max-content minmax(200px, 1fr);
+  grid-template-rows: var(--brand-row);
+  gap: 0 14px;
+}
+.siteHeader .logo {
+  justify-self: start;
+  line-height: 1;
+  font-size: 2.65rem;
+  padding: 7px 7px 0 0;
+}
+.siteHeader .tools {
+  justify-self: end;
+  gap: 7px;
+}
+.siteHeader .tools button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.siteHeader .tools [aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--wine);
+}
+.siteHeader nav {
+  display: flex;
+  gap: clamp(23px, 2.3vw, 42px);
+  height: 100%;
+  align-items: stretch;
+  justify-content: center;
+}
+.siteHeader nav button {
+  position: relative;
+  color: #554942;
+  font-size: 0.94rem;
+  font-weight: 550;
+  white-space: nowrap;
+  gap: 7px;
+  min-height: 44px;
+}
+.siteHeader nav svg {
+  width: 17px;
+  height: 17px;
+}
+.siteHeader nav button:is([aria-current], :hover) {
+  color: var(--wine);
+}
+.siteHeader nav button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--wine);
+  transform: scaleX(0);
+  transition: transform 0.15s ease;
+}
+.siteHeader nav button[aria-current]::after {
+  transform: scaleX(1);
+}
+.siteHeader nav button:focus-visible {
+  outline-offset: -2px;
+}
+.siteHeader .navShort {
+  display: none;
+}
+.menulist [aria-current] {
+  color: var(--wine);
+  font-weight: 700;
+}
+.menulist button {
+  justify-content: start;
+  width: 100%;
+}
+.store .catalogueBar,
+.store .crumbs {
+  position: sticky;
+  top: var(--mast-height);
+  z-index: 10;
+  background: var(--chrome-bg);
+  color: var(--ink);
+  height: var(--rail-height);
+  border-bottom: 1px solid var(--rule);
+}
+.store .catalogueBar::before,
+.store .crumbs::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  background: var(--chrome-bg);
+  box-shadow: 0 0 0 100vmax var(--chrome-bg);
+  clip-path: inset(0 -100vmax);
+}
+.store .catTabs,
+.store .catTabs button,
+.store .filterNav {
+  height: 100%;
+  min-height: 44px;
+}
+.store .catTabs button {
+  font-weight: 585;
+}
+.store .filterNav {
+  min-width: 44px;
+}
+.store .liveFrame {
+  max-height: max(110px, calc(100svh - var(--rail-offset) - 195px));
+  margin-inline: auto;
+}
+@media (min-width: 530px) and (max-height: 520px) {
+  .store .finder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(165px, 34%);
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+  }
+  .store .liveFrame {
+    width: 100%;
+    max-height: max(110px, calc(100svh - var(--rail-offset) - 46px));
+    grid-row: 1/3;
+  }
+  .store .finder > div:nth-child(2) {
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+    gap: 6px;
+  }
+  .store .shutter {
+    grid-area: 1/1/2/3;
+  }
+  .store .finder > p {
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+}
+.store .crumbs {
+  margin-top: 0;
+}
+.store .crumbs button {
+  flex-shrink: 0;
+  max-width: 70%;
+  text-align: left;
+  line-height: 1.16;
+}
+.store .detailFrame {
+  top: calc(var(--mast-height) + var(--rail-height) + 18px);
+}
+.store .itemOpen,
+.store .quickPair,
+.store .starItem {
+  scroll-margin-block: 6px;
+}
+.store .cameraExample {
+  scroll-margin-block: 8px;
+}
+.sheethead {
+  flex: none;
+  background: var(--chrome-bg);
+  z-index: 4;
+}
+.content {
+  min-height: 0;
+}
+.navShade {
+  position: fixed;
+  inset: var(--mast-height) 0 0;
+  background: rgb(43 29 27 / 32%);
+  backdrop-filter: blur(4px);
+  z-index: 35;
+}
+.navDialog {
+  --edge-space: 18px;
+  --panel-room: calc(
+    min(100dvh, var(--available-height, 100dvh)) - var(--mast-height) - 2 * var(--edge-space)
+  );
+  position: fixed;
+  inset: calc(var(--mast-height) + var(--edge-space)) 0 auto;
+  z-index: 40;
+  margin: 0 auto;
+  max-height: var(--panel-room);
+  overscroll-behavior: contain;
+  overflow: hidden;
+}
+.navDialog .tray {
+  max-height: var(--panel-room);
+}
+.navDialog[open] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .siteHeader nav button::after {
+    transition: none;
+  }
+}
+.navDialog .content {
+  --panel-x: 26px;
+  --panel-y: 18px;
+  scroll-padding-top: 76px;
+}
+.panelTools {
+  position: sticky;
+  z-index: 3;
+  top: calc(-1 * var(--panel-y));
+  margin-inline: calc(-1 * var(--panel-x));
+  padding: 7px var(--panel-x);
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--rule);
+}
+.panelTools .segments {
+  margin: 0;
+}
+.panelTools input {
+  margin: 0;
+}
+.panelTools button[type='submit'],
+form.panelTools .primary {
+  min-height: 46px;
+}
+.navDialog .foot {
+  z-index: 2;
+}
+/* Opening a phone keyboard can reduce only the visual viewport. */
+.navDialog[data-short] .foot {
+  position: static;
+}
+.navDialog[data-short] .content {
+  scroll-padding-bottom: 8px;
+}
+html:has(.navDialog[open]) {
+  overscroll-behavior: none;
+}
+@media (max-width: 1050px) {
+  .siteHeader nav {
+    gap: 18px;
+  }
+  .siteHeader nav button {
+    font-size: 0.9rem;
+  }
+  .siteHeader .tools {
+    gap: 3px;
+  }
+  .siteHeader .bar {
+    grid-template-columns: minmax(78px, 1fr) max-content minmax(185px, 1fr);
+    column-gap: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .siteHeader nav {
+    gap: 14px;
+  }
+  .siteHeader nav svg {
+    display: none;
+  }
+  .siteHeader nav .navShort {
+    display: inline;
+  }
+  .siteHeader nav .navFull {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  :root {
+    --brand-row: 56px;
+    --links-row: 44px;
+    --rail-height: 46px;
+    --gutter-width: min(92vw, 590px);
+  }
+  .siteHeader .bar {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: var(--brand-row) var(--links-row);
+    column-gap: 0;
+  }
+  .siteHeader .logo {
+    font-size: 2.25rem;
+  }
+  .siteHeader .tools {
+    grid-area: 1 / 2;
+    gap: 5px;
+  }
+  .siteHeader nav {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .siteHeader nav button {
+    font-size: 0.9rem;
+  }
+  .siteHeader nav [data-section='fit'] {
+    display: none;
+  }
+  .siteHeader nav [data-section='chat'] svg {
+    display: inline-block;
+  }
+  .store .detailFrame {
+    top: auto;
+  }
+  .store .crumbs {
+    margin-top: 0;
+  }
+  .store .shopTitle {
+    padding-top: 22px;
+  }
+  .navDialog,
+  .navDialog.big {
+    --edge-space: 0px;
+    width: 100%;
+    max-width: 100%;
+    height: var(--panel-room);
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .navDialog .tray {
+    height: 100%;
+  }
+  .navDialog .content {
+    flex: 1;
+    --panel-x: 18px;
+    --panel-y: 15px;
+  }
+  .navDialog .sheethead {
+    padding-block: 7px;
+  }
+  .navDialog .sheethead h2 {
+    font-size: 1.55rem;
+  }
+  .navShade {
+    backdrop-filter: none;
+  }
+}
+@media (max-width: 365px) {
+  .siteHeader .tools {
+    gap: 0;
+  }
+  .siteHeader .logo {
+    font-size: 2.08rem;
+  }
+  .siteHeader nav button {
+    font-size: 0.84rem;
+  }
+  .siteHeader nav [data-section='chat'] svg {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  :root {
+    --brand-row: 48px;
+    --rail-height: 45px;
+  }
+  .siteHeader .logo {
+    font-size: 2rem;
+  }
+  .navDialog {
+    --edge-space: 0px;
+    border-radius: 8px;
+  }
+  .navDialog .sheethead {
+    padding-block: 0;
+  }
+  .navDialog .sheethead h2 {
+    font-size: 1.4rem;
+  }
+  .navDialog .foot {
+    position: static;
+  }
+  .navDialog .panelTools {
+    padding-block: 3px;
+  }
+  .navDialog .content {
+    scroll-padding-block: 62px 8px;
+  }
+  .navDialog .content .foot {
+    padding-block: 4px;
+  }
+}
+@media (min-width: 560px) and (max-width: 780px) and (max-height: 520px) {
+  :root {
+    --links-row: 0px;
+  }
+  .siteHeader .bar {
+    width: 96vw;
+    grid-template-rows: var(--brand-row);
+    grid-template-columns: max-content 1fr max-content;
+    gap: 8px;
+  }
+  .siteHeader .tools {
+    grid-area: auto;
+    gap: 0;
+  }
+  .siteHeader nav {
+    grid-area: auto;
+    justify-content: space-evenly;
+    gap: 6px;
+  }
+  .siteHeader nav button {
+    font-size: 0.82rem;
+  }
+  .siteHeader nav [data-section='chat'] svg {
+    display: none;
+  }
+}
