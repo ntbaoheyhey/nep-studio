@@ -53,7 +53,7 @@ export function errorText(t, code) {
     )
   if (code === 'INVALID_PLAN')
     return t(
-      'This combination has changed. Reopen the selected pairing and confirm the new count.',
+      'This combination has changed. Open Mix & match again and confirm the new count.',
       'Bộ đồ đã thay đổi. Mở lại bộ đã chọn để xác nhận số lượt mới.',
     )
   if (code === 'INVALID_ACCESSORY')

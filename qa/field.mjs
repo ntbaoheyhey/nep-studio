@@ -48,12 +48,11 @@ async function run(available, lang, width) {
     await p.locator('.sampleEntry').click()
     await p.locator('.dayColumns').waitFor()
     assert.equal(await p.locator('.flatCombo img').count(), available === 2 ? 2 : 3)
-    if (available === 2)
-      assert.match(await p.locator('.outfitCheck > button.primary').innerText(), /2/)
     if (available === 1) await p.locator('.tryShopOnly').waitFor()
     const summary = await p.locator('.pairTotals').innerText()
     assert.match(summary, /390.000/)
-    if (available === 2) assert.match(summary, /2 (credits|lượt)/)
+    if (available === 2)
+      assert.match(await p.locator('.outfitCheck > button.primary').innerText(), /2 (credits|lượt)/)
     await p.getByRole('button', { name: /Clear sample clothes|Bỏ đồ mẫu/ }).click()
     await p.locator('nav [data-section=shop]').click()
     await p.locator('.sampleEntry').waitFor()
@@ -63,7 +62,9 @@ async function run(available, lang, width) {
       await free.waitFor()
       assert.equal(
         await d
-          .locator('.guidance input, input[aria-label="Choose photo"], input[aria-label="Chọn ảnh"]')
+          .locator(
+            '.guidance input, input[aria-label="Choose photo"], input[aria-label="Chọn ảnh"]',
+          )
           .count(),
         0,
       )
@@ -81,7 +82,9 @@ async function run(available, lang, width) {
     await p.locator('.dayColumns').evaluate((node) => node.scrollIntoView({ block: 'center' }))
     await snap('sample')
     assert.equal(await p.locator('.creditQuote').count(), 1)
-    const starts = await p.locator('.pairChoices button span').allTextContents()
+    assert.doesNotMatch(await p.locator('.pairChoices').innerText(), /credit|lượt/i)
+    await p.locator('.creditQuote summary').click()
+    const starts = await p.locator('.creditQuote div span').allTextContents()
     assert.equal(starts.length, 3)
     if (available === 2) assert.ok(starts[0].includes('2'))
     if (available === 0) assert.ok(starts[0].includes('2'))
@@ -150,7 +153,9 @@ async function slowMode(manual) {
   })
   try {
     page.setDefaultTimeout(7700)
-    const pendingMode = page.waitForRequest((r) => r.url().endsWith('/api/mode'), { timeout: 32000 })
+    const pendingMode = page.waitForRequest((r) => r.url().endsWith('/api/mode'), {
+      timeout: 32000,
+    })
     await page.goto(site, { waitUntil: 'domcontentloaded', timeout: 32000 })
     await pendingMode
     await page.locator('.sampleEntry').click()

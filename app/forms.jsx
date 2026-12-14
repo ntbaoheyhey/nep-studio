@@ -561,7 +561,7 @@ export function Try({
           className={(room === 0 && mode.live ? 'primary' : 'secondary') + ' wide freePairRoute'}
           onClick={onFreePair}
         >
-          {t('Pair for free without a portrait', 'Phối miễn phí không cần ảnh toàn thân')}
+          {t('Mix & match for free without a full-body photo', 'Phối miễn phí không cần ảnh toàn thân')}
         </button>
       )}
       {choosing && !shopping && (
@@ -768,7 +768,7 @@ export function Try({
               </svg>
             )}
             <div>
-              <h3>{t('One full-length photo', 'Một ảnh toàn thân')}</h3>
+              <h3>{t('A full-body photo of you', 'Ảnh toàn thân của bạn')}</h3>
               <p>
                 {t(
                   'Face the camera, feet visible, arms by your sides. Choose even light and a plain background.',

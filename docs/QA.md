@@ -1,4 +1,4 @@
-# Verification record • 14 December 2026
+# Verification record • 15 December 2026
 
 The [site acceptance guide](FIELD.md) includes the new navigation, interrupted retrieval, shopping and focus checks. The earlier [camera and navigation walkthrough](wardrobe-navigation.mp4) uses a simulated camera.
 
@@ -19,9 +19,13 @@ The [design review](review/result2.md) evaluated an early concept. It does not s
 | Physical phone and population quality | One observed chain demonstrates delivery. Cold-start timing, independent garment fidelity and representative device checks still need a trial. | Open |
 | Business | No brand price quote, paying merchant, experimental orders or net profits. | Open |
 
+## Mix & match
+
+The [current wardrobe flow](SHOP.md) separates garment photos from the optional portrait. Use `node qa/mix.mjs` and `WEBKIT=1 node qa/mix.mjs` to check the names and behavior of the two shop actions, sample comparison, clothes editing and the one-item and outfit previews. The camera is stubbed and all billable requests are blocked.
+
 ## English-first interface
 
-[Current interface verification](REFRESH.md) covers the typography regression, English and Vietnamese navigation, stock filters and the local comparison with the previous build. The screenshots of Shop and the primary flows reflect this update. Earlier videos and the initial design review predate the new colors.
+[Initial palette and typography verification](REFRESH.md) covers the typography regression, English and Vietnamese navigation, stock filters and the local comparison with the previous build. The screenshots of Shop and the primary flows reflect this update. Earlier videos and the initial design review predate the new colors.
 
 ## Reproduce
 

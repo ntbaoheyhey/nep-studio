@@ -1,14 +1,13 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Camera,
   ImagePlus,
   Trash2,
-  Check,
-  RefreshCcw,
+  Equal,
+  UserRound,
   Plus,
-  Shirt,
-  ScanLine,
+  Layers,
   X,
   LockKeyhole,
 } from 'lucide-react'
@@ -105,7 +104,8 @@ function DressRules({ pieces, checks, blocked, setBlocked, t }) {
 }
 // A second outfit can use the identical first two rendered layers.
 function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
-  const { first, second, day, night, blocked, setBlocked, checks, conflicts, layer, base } = schedule
+  const { first, second, day, night, blocked, setBlocked, checks, conflicts, layer, base } =
+    schedule
   const { coatFirst, wearFirst } = schedule
   if (!schedule.active)
     return (
@@ -186,7 +186,14 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
                       alt={t('AI preview · Clothsy', 'Ảnh AI · Clothsy')}
                     />
                   ) : (
-                    [p, ...pair].map((x) => <img key={x.id} src={x.thumb} alt={t(x.en, x.vi)} />)
+                    [p, ...pair].map((x) => (
+                      <img
+                        key={x.id}
+                        src={x.thumb}
+                        data-sample={x.sample || undefined}
+                        alt={t(x.en, x.vi)}
+                      />
+                    ))
                   )}
                 </span>
                 <b>
@@ -253,6 +260,46 @@ function WardrobeDay({ p, t, alternatives, items, cache, onPair, schedule }) {
     </section>
   )
 }
+// The example and the one-tap sample use the same complementary catalogue pieces.
+function MixExample({ p, t, samples }) {
+  const other = samples.map(([id]) => byId[id])
+  const outfit = [p, ...other]
+  const garment = (piece) => (
+    <img key={piece.id} className={piece.category} src={piece.thumb} alt="" />
+  )
+  return (
+    <div className="mixExample">
+      <h1 ref={focusWardrobe} id="product-title" tabIndex={-1}>
+        {t('Does it match ', 'Món này có hợp với ')}
+        <em>{t('your wardrobe?', 'tủ đồ của bạn?')}</em>
+      </h1>
+      <div
+        className="mixEquation"
+        role="img"
+        aria-label={
+          t('Example outfit with ', 'Ví dụ phối đồ với ') +
+          outfit.map((item) => t(item.en, item.vi)).join(', ')
+        }
+      >
+        <div>
+          <div className="mixSwatch selectedSample">{garment(p)}</div>
+          {t('Selected item', 'Món đã chọn')}
+        </div>
+        <Plus aria-hidden="true" />
+        <div>
+          <div className="mixSwatch extraSample">{other.map(garment)}</div>
+          {t('Your clothes', 'Đồ của bạn')}
+        </div>
+        <Equal aria-hidden="true" />
+        <div>
+          <div className="mixSwatch styledSample">{outfit.map(garment)}</div>
+          {t('Your outfit', 'Bộ đồ')}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function OutfitBoard({
   p,
   items,
@@ -262,6 +309,8 @@ export function OutfitBoard({
   onProduct,
   mode,
   pending,
+  onEdit,
+  canReplaceSamples,
   alternatives,
   onPair,
   schedule,
@@ -307,25 +356,29 @@ export function OutfitBoard({
   const image = cache[prefix(steps, steps.length)]?.src
   const wardrobeLayer = items.find((x) => x.category === 'outer')
   const keptLayer = items.find((x) => x.category !== 'outer')
+  const compare = alternatives.length === 2 && alternatives.every((item) => validPair(p, [item]))
+  const choices = compare
+    ? alternatives.map((v, i) => ({
+        label: t(v.en, v.vi) + (alternatives[0].kind === alternatives[1].kind ? ' ' + (i + 1) : ''),
+        pieces: [v],
+      }))
+    : []
+  if (compare && validPair(p, alternatives))
+    choices.push({ label: t('Both', 'Cả hai'), pieces: alternatives })
   function costOption(list) {
     const alt = makeQueue([p, ...list])
     const { remaining: n, completed } = progressOf(alt, cache)
-    if (n && pending.has(prefix(alt, completed.length + 1)))
-      return <span>{t('Retrieve', 'Lấy lại ảnh')}</span>
-    return (
-      <span>
-        {n === 0
-          ? t('Ready', 'Đã có')
-          : mode?.live && n > allowance
-            ? t('Short by ', 'Thiếu ') + (n - allowance)
-            : n + ' ' + t(n === 1 ? 'credit' : 'credits', 'lượt')}
-      </span>
-    )
+    if (n && pending.has(prefix(alt, completed.length + 1))) return t('Retrieve', 'Lấy lại ảnh')
+    if (!n) return t('Ready', 'Đã có')
+    const cost = n + ' ' + t(n === 1 ? 'credit' : 'credits', 'lượt')
+    return mode.live && n > allowance
+      ? cost + t(' · Short by ', ' · Thiếu ') + (n - allowance)
+      : cost
   }
   return (
     <section className="outfitCheck">
       <div className="lookHeading">
-        <small>{t('Your pairing', 'Bộ bạn vừa phối')}</small>
+        <h2>{t('Your outfit', 'Bộ đồ của bạn')}</h2>
         <span>
           {items.some((x) => x.sample) ? (
             t('Sample wardrobe', 'Tủ đồ mẫu')
@@ -336,51 +389,35 @@ export function OutfitBoard({
           )}
         </span>
       </div>
-      <div className="pairTotals" role="status">
-        <strong>{money(p.price)}</strong>
-        <span>
-          {!remaining
-            ? t('Image ready', 'Đã có ảnh')
-            : recovering
-              ? t('Retrieve · no new credits', 'Lấy lại · 0 lượt mới')
-              : !mode.live
-                ? t('Free comparison', 'Phối miễn phí')
-                : t('AI preview · ', 'Thử ảnh · ') +
-                  remaining +
-                  ' ' +
-                  t(remaining === 1 ? 'credit' : 'credits', 'lượt')}
-        </span>
-      </div>
-      {alternatives.length === 2 && alternatives.every((v) => validPair(p, [v])) && (
+      <p className="boardGuide">
+        {compare
+          ? t('Switch looks for free.', 'Đổi cách phối miễn phí.')
+          : t('Your outfit preview is free.', 'Xem bộ đồ miễn phí.')}
+      </p>
+      {compare && (
         <div
           className="pairChoices"
           role="group"
           aria-label={t('Compare combinations', 'So sánh cách phối')}
         >
-          {alternatives.map((v, i) => (
+          {choices.map(({ label, pieces }) => (
             <button
-              key={v.id}
-              aria-pressed={items.length === 1 && items[0].id === v.id}
-              onClick={() => onPair([v])}
+              key={pieces.map((x) => x.id).join('-')}
+              aria-pressed={
+                items.length === pieces.length && pieces.every((x) => items.includes(x))
+              }
+              onClick={() => onPair(pieces, { reveal: false })}
             >
-              {t(v.en, v.vi)}
-              {alternatives[0].kind === alternatives[1].kind ? ' ' + (i + 1) : ''}
-              {costOption([v])}
+              {label}
             </button>
           ))}
-          {validPair(p, alternatives) && (
-            <button aria-pressed={items.length === 2} onClick={() => onPair(alternatives)}>
-              {t('Both', 'Cả hai')}
-              {costOption(alternatives)}
-            </button>
-          )}
         </div>
       )}
       <div className={'flatCombo ' + (items.length === 2 ? 'trio' : '')}>
         {all.map((x) => (
           <figure key={x.id}>
-            <img src={x.thumb} alt={t(x.en, x.vi)} />
-            <figcaption>{x.personal ? t(x.en, x.vi) : t('Store item', 'Sản phẩm')}</figcaption>
+            <img src={x.thumb} data-sample={x.sample || undefined} alt={t(x.en, x.vi)} />
+            <figcaption>{x.personal ? t(x.en, x.vi) : t('Shop item', 'Món đã chọn')}</figcaption>
           </figure>
         ))}
       </div>
@@ -391,9 +428,135 @@ export function OutfitBoard({
             src={image}
             alt={t('AI-generated try-on', 'Ảnh thử tạo bằng AI')}
           />
-          <p>{t('AI preview · Actual fit may vary.', 'Ảnh thử AI · Độ vừa thực tế có thể khác.')}</p>
+          <p>
+            {t('AI preview · Actual fit may vary.', 'Ảnh thử AI · Độ vừa thực tế có thể khác.')}
+          </p>
         </div>
       )}
+      <div className="pairTotals">
+        <strong>{t(p.en, p.vi)}</strong>
+        <span>{money(p.price)}</span>
+      </div>
+      {!recovering && remaining > 0 && mode.live && (
+        <p className="portraitHint">
+          {t(
+            'Want to see it on you? Use a full-body photo for AI try-on.',
+            'Muốn thử trên người? Dùng ảnh toàn thân để thử bằng AI.',
+          )}
+        </p>
+      )}
+      {!recovering && remaining > 0 && mode?.live && allowance < remaining && (
+        <p className="capNote">
+          {mode.sessionRemaining < remaining
+            ? t(
+                'Your session has ' +
+                  mode.sessionRemaining +
+                  ' steps left. You can still compare without a render.',
+                'Phiên của bạn còn ' +
+                  mode.sessionRemaining +
+                  ' lượt. Bạn vẫn có thể so sánh miễn phí.',
+              )
+            : t(
+                'Only ' +
+                  mode.available +
+                  (mode.available === 1 ? ' public credit left. ' : ' public credits left. ') +
+                  (lower
+                    ? 'Choose the outfit below or review your options.'
+                    : 'You can still compare here for free.'),
+                'Còn ' +
+                  mode.available +
+                  ' lượt công khai. ' +
+                  (lower
+                    ? 'Chọn bộ đủ lượt bên dưới hoặc xem thêm lựa chọn.'
+                    : 'Bạn vẫn có thể xem phối đồ miễn phí.'),
+              )}
+        </p>
+      )}
+      {!recovering && mode.live && allowance < remaining && lower && (
+        <section className="wardrobeOffer">
+          <span>
+            {t('Within your allowance', 'Vừa số lượt còn lại')} · {t(p.en, p.vi)} +{' '}
+            {t(lower.a[0].en, lower.a[0].vi)}
+          </span>
+          <button className="secondary wide" onClick={() => onPair(lower.a)}>
+            {t('Show this look', 'Xem bộ này')}
+          </button>
+        </section>
+      )}
+      {remaining > 1 && mode.live && allowance === 1 && !recovering && (
+        <button className="secondary wide tryShopOnly" onClick={() => onTry([])}>
+          {t('Try the store piece only · 1 credit', 'Chỉ thử món cửa hàng · 1 lượt')}
+        </button>
+      )}
+      {activeConflicts.length > 0 && (
+        <label className="consent dressOverride">
+          <input
+            type="checkbox"
+            checked={override === scope}
+            onChange={(e) => confirmOverride(e.target.checked ? scope : '')}
+          />
+          <span>
+            {t(
+              'Use this pairing despite the dress code conflict',
+              'Vẫn dùng cách phối này dù chưa hợp yêu cầu trang phục',
+            )}{' '}
+            ·{' '}
+            {activeConflicts
+              .map((c) => t(c.piece.en, c.piece.vi) + ' (' + t(...occasions[c.occasion]) + ')')
+              .join(', ')}
+          </span>
+        </label>
+      )}
+      <button
+        className="primary wide"
+        disabled={needsReview && !recovering && !image}
+        onClick={() => onTry(items, needsReview)}
+      >
+        <UserRound aria-hidden="true" />
+        {recovering
+          ? t('Retrieve result · 0 new credits', 'Lấy lại kết quả · 0 lượt mới')
+          : image
+            ? t('View result', 'Xem kết quả')
+            : !mode.live || allowance < remaining
+              ? t('Review AI try-on options', 'Xem lựa chọn thử ảnh AI')
+              : t('Try this outfit on me', 'Thử bộ này trên ảnh tôi')}
+        {mode.live &&
+          !image &&
+          !recovering &&
+          ' · ' + remaining + ' ' + t(remaining === 1 ? 'credit' : 'credits', 'lượt')}
+      </button>
+      {!recovering && remaining > 0 && (
+        <details className="creditQuote">
+          <summary>{t('How AI credits work', 'Cách tính lượt AI')}</summary>
+          <p>
+            {t(
+              'Only a confirmed AI try-on uses credits. Each new piece costs one credit. Completed layers can be reused.',
+              'Chỉ dùng lượt khi bạn xác nhận thử ảnh AI. Mỗi món mới dùng một lượt. Các lớp đã tạo có thể dùng lại.',
+            )}
+          </p>
+          {completed.length > 0 && (
+            <p>
+              {completed.length +
+                t(completed.length === 1 ? ' layer reused' : ' layers reused', ' lớp đã dùng lại')}
+            </p>
+          )}
+          {choices.map(({ label, pieces }) => (
+            <div key={label}>
+              <b>{label}</b>
+              <span>{costOption(pieces)}</span>
+            </div>
+          ))}
+        </details>
+      )}
+      <button className="link wide" disabled={needsReview} onClick={onProduct}>
+        {t('Choose size & add to bag', 'Chọn cỡ và thêm vào giỏ')}
+      </button>
+      <button className="editMix wide" onClick={onEdit}>
+        <Layers aria-hidden="true" />
+        {canReplaceSamples
+          ? t('Use my own clothes', 'Dùng đồ của tôi')
+          : t('Edit my clothes', 'Chỉnh đồ của tôi')}
+      </button>
       {wardrobeLayer && keptLayer && colorNote(p.hex, keptLayer.hex) === 'contrast' ? (
         <div className="colorNotes">
           <span>
@@ -434,108 +597,6 @@ export function OutfitBoard({
         ))
       )}
       <WardrobeDay {...{ p, t, alternatives, items, cache, onPair, schedule }} />
-      <div className="onlyCost">
-        <span>
-          {t('New purchase', 'Món cần mua')}
-          <b>{t(p.en, p.vi)}</b>
-        </span>
-        <strong>{money(p.price)}</strong>
-      </div>
-      {!recovering && remaining > 0 && (
-        <div className="creditQuote">
-          <b>{t('AI preview', 'Thử bằng AI')}</b>
-          <span>
-            {steps.length - remaining > 0
-              ? steps.length - remaining + t(' reused · ', ' lớp có sẵn · ')
-              : ''}
-            {remaining} {t(remaining === 1 ? 'new layer' : 'new layers', 'lớp mới')} × 1{' '}
-            {t('credit', 'lượt')}
-          </span>
-        </div>
-      )}
-      {!recovering && remaining > 0 && mode?.live && allowance < remaining && (
-        <p className="capNote">
-          {mode.sessionRemaining < remaining
-            ? t(
-                'Your session has ' +
-                  mode.sessionRemaining +
-                  ' steps left. You can still compare without a render.',
-                'Phiên của bạn còn ' +
-                  mode.sessionRemaining +
-                  ' lượt. Bạn vẫn có thể so sánh miễn phí.',
-              )
-            : t(
-                'Only ' +
-                  mode.available +
-                  ' public credits left. ' +
-                  (lower
-                    ? 'Choose the available pair below or enter a judge code.'
-                    : 'You can still compare here for free.'),
-                'Còn ' +
-                  mode.available +
-                  ' lượt công khai. ' +
-                  (lower
-                    ? 'Chọn cặp đủ lượt bên dưới hoặc nhập mã giám khảo.'
-                    : 'Bạn vẫn có thể xem phối đồ miễn phí.'),
-              )}
-        </p>
-      )}
-      {!recovering && mode.live && allowance < remaining && lower && (
-        <section className="wardrobeOffer">
-          <span>
-            {t('Within your allowance', 'Vừa số lượt còn lại')} · {t(p.en, p.vi)} +{' '}
-            {t(lower.a[0].en, lower.a[0].vi)}
-          </span>
-          <button className="secondary wide" onClick={() => onPair(lower.a)}>
-            {t('Choose this pair', 'Chọn cặp này')} · {lower.n}{' '}
-            {t(lower.n === 1 ? 'credit' : 'credits', 'lượt')}
-          </button>
-        </section>
-      )}
-      {remaining > 1 && mode.live && allowance === 1 && !recovering && (
-        <button className="secondary wide tryShopOnly" onClick={() => onTry([])}>
-          {t('Try the store piece only · 1 credit', 'Chỉ thử món cửa hàng · 1 lượt')}
-        </button>
-      )}
-      {activeConflicts.length > 0 && (
-        <label className="consent dressOverride">
-          <input
-            type="checkbox"
-            checked={override === scope}
-            onChange={(e) => confirmOverride(e.target.checked ? scope : '')}
-          />
-          <span>
-            {t(
-              'Use this pairing despite the dress code conflict',
-              'Vẫn dùng cách phối này dù chưa hợp yêu cầu trang phục',
-            )}{' '}
-            ·{' '}
-            {activeConflicts
-              .map((c) => t(c.piece.en, c.piece.vi) + ' (' + t(...occasions[c.occasion]) + ')')
-              .join(', ')}
-          </span>
-        </label>
-      )}
-      <button
-        className="primary wide"
-        disabled={needsReview && !recovering && !image}
-        onClick={() => onTry(items, needsReview)}
-      >
-        <Camera />
-        {recovering
-          ? t('Retrieve result · 0 new credits', 'Lấy lại kết quả · 0 lượt mới')
-          : image
-            ? t('View result', 'Xem kết quả')
-            : mode.live && allowance < remaining
-              ? t('Review limits', 'Xem hạn mức')
-              : t('Try selected outfit', 'Thử bộ đã chọn')}
-        {!image &&
-          !recovering &&
-          ' · ' + remaining + ' ' + t(remaining === 1 ? 'credit' : 'credits', 'lượt')}
-      </button>
-      <button className="link wide" disabled={needsReview} onClick={onProduct}>
-        {t('Choose size & add to bag', 'Chọn cỡ và thêm vào giỏ')}
-      </button>
     </section>
   )
 }
@@ -575,7 +636,16 @@ export function Wardrobe({
     focus = useRef(null),
     generation = useRef(0),
     alive = useRef(true)
+  const revealPreview = useRef(false)
+  const start = !owned.length && !picture
   const remaining = 2 - owned.length
+  // Switching away from sample items must not silently discard a paid or pending preview.
+  const canReplaceSamples =
+    owned.length > 0 &&
+    owned.every((x) => x.sample) &&
+    ![...Object.keys(cache), ...pending.keys()].some((key) =>
+      owned.some((x) => key.includes(x.fingerprint)),
+    )
   const parts = owned.map((x) => (x.kind ? typeGarment(x, x.kind) : x))
   const combo = parts.filter((x) => which.includes(x.fingerprint))
   const valid = validPair(p, combo)
@@ -658,11 +728,13 @@ export function Wardrobe({
     if (!sampleEntry || launched.current) return
     launched.current = true
     if (!owned.length) demo()
-    else if (owned.every((x) => x.sample) && validPair(p, parts)) pair(entrySet(parts), true)
+    else if (owned.every((x) => x.sample) && validPair(p, parts))
+      pair(entrySet(parts), { automatic: true })
   }, [sampleEntry])
   useEffect(() => {
     if (
-      !sampleEntry ||
+      !launched.current ||
+      !which.length ||
       mode.loading ||
       userPicked.current ||
       owned.length !== 2 ||
@@ -673,13 +745,17 @@ export function Wardrobe({
     if (wanted.join() !== which.join()) choose(wanted)
   }, [sampleEntry, mode.loading, mode.live, mode.available, mode.sessionRemaining, owned])
   function entrySet(list) {
-    // Let the free board show both schedules, with an affordable preview selected.
-    return sampleEntry && mode.live && Math.min(mode.available, mode.sessionRemaining ?? 6) === 2
-      ? list.filter((x) => x.category !== 'outer')
-      : list
+    // Both demo entry points offer the same starting look. Never override a manual choice.
+    if (!mode.live || !validPair(p, list)) return list
+    const room = Math.min(mode.available, mode.sessionRemaining ?? 6)
+    const steps = makeQueue([p, ...list])
+    if (room !== 2 || progressOf(steps, cache).remaining <= room) return list
+    return [list.find((x) => x.category !== 'outer') ?? list[0]]
   }
   async function demo() {
     if (processing || owned.length) return
+    launched.current = true
+    userPicked.current = false
     prepare(true)
     fail('')
     try {
@@ -694,7 +770,7 @@ export function Wardrobe({
       if (!alive.current) return
       const list = example.map((x) => ({ ...x, thumb: URL.createObjectURL(x.file) }))
       save(list)
-      pair(entrySet(list), true)
+      pair(entrySet(list), { automatic: true })
     } catch {
       if (alive.current) fail('SAMPLE')
     } finally {
@@ -782,20 +858,34 @@ export function Wardrobe({
     const f = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.94))
     if (alive.current) await importFiles([f])
   }
-  function pair(list, automatic = false) {
+  function pair(list, { automatic = false, reveal = true } = {}) {
     if (!automatic) userPicked.current = true
     if (!validPair(p, list)) {
       fail('SAME')
       return
     }
     fail('')
+    revealPreview.current = reveal
     choose(list.map((x) => x.fingerprint))
+  }
+  useLayoutEffect(() => {
+    if (!revealPreview.current || !focus.current) return
+    revealPreview.current = false
+    const board = focus.current
+    board.focus({ preventScroll: true })
+    board.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [which])
+  function editClothes() {
+    // Returning from the demo must never discard the shopper’s own garments.
+    if (canReplaceSamples) {
+      remove(owned.map((x) => x.fingerprint))
+      choose([])
+      fail('')
+    }
     requestAnimationFrame(() => {
-      focus.current?.focus({ preventScroll: true })
-      focus.current?.scrollIntoView({
-        block: 'start',
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-      })
+      const title = document.getElementById('product-title')
+      title?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
     })
   }
   function drop(x) {
@@ -805,28 +895,42 @@ export function Wardrobe({
   }
   return (
     <div className="closet">
-      <div className="closetHeader">
-        <div>
-          <h1 ref={focusWardrobe} id="product-title" tabIndex={-1}>
-            {t('Pair with my clothes', 'Phối với đồ của mình')}
-          </h1>
-          <p>
-            {t(
-              'Add one or two pieces. Photograph each one separately.',
-              'Chụp riêng từng món. Chỉ cần một hoặc hai ảnh.',
+      {!start && (
+        <div className="closetHeader">
+          <div>
+            <h1 ref={focusWardrobe} id="product-title" tabIndex={-1}>
+              {t('Mix & match', 'Phối đồ sẵn có')}
+            </h1>
+            {!picture && (
+              <p>
+                {parts.some((x) => !x.kind)
+                  ? t(
+                      'Choose the clothing type for each photo.',
+                      'Chọn loại trang phục cho từng ảnh.',
+                    )
+                  : parts.length === 1
+                    ? t(
+                        'See your outfit or add one more piece.',
+                        'Xem bộ đồ hoặc thêm một món nữa.',
+                      )
+                    : t(
+                        'Choose the pieces you want to wear together.',
+                        'Chọn những món bạn muốn mặc cùng nhau.',
+                      )}
+              </p>
             )}
-          </p>
+          </div>
+          <button className="anchorItem" onClick={onProduct}>
+            <img src={p.thumb} alt={t(p.en, p.vi)} />
+            <span>
+              <small>{p.brand}</small>
+              <b>{t(p.en, p.vi)}</b>
+              <span>{money(p.price)}</span>
+            </span>
+          </button>
         </div>
-        <button className="anchorItem" onClick={onProduct}>
-          <img src={p.thumb} alt={t(p.en, p.vi)} />
-          <span>
-            <small>{p.brand}</small>
-            <b>{t(p.en, p.vi)}</b>
-            <span>{money(p.price)}</span>
-          </span>
-        </button>
-      </div>
-      <div className={'closetMain ' + (valid ? 'hasPreview' : '')}>
+      )}
+      <div className={'closetMain ' + (start ? 'mixStart' : valid ? 'hasPreview' : '')}>
         <div>
           {picture ? (
             <div className="finder">
@@ -840,11 +944,17 @@ export function Wardrobe({
                 />
                 <i />
                 {!ready && (
-                  <p role="status">{t('Waiting for camera permission…', 'Chờ cấp quyền camera…')}</p>
+                  <p role="status">
+                    {t('Waiting for camera permission…', 'Chờ cấp quyền camera…')}
+                  </p>
                 )}
               </div>
               <div>
-                <button className="ico" onClick={cancel} aria-label={t('Close camera', 'Tắt camera')}>
+                <button
+                  className="ico"
+                  onClick={cancel}
+                  aria-label={t('Close camera', 'Tắt camera')}
+                >
                   <X />
                 </button>
                 <button
@@ -896,6 +1006,7 @@ export function Wardrobe({
                         <div className="ownImage">
                           <img
                             src={x.thumb}
+                            data-sample={x.sample || undefined}
                             alt={x.kind ? t(x.en, x.vi) : t('Your garment', 'Đồ của bạn')}
                           />
                           <button
@@ -908,11 +1019,13 @@ export function Wardrobe({
                         </div>
                         <div className="slotCopy">
                           <label>
-                            {t('Piece ', 'Món ')}
-                            {i + 1}
+                            {parts.length === 1
+                              ? t('Clothing type', 'Loại trang phục')
+                              : t('Item ', 'Món ') + (i + 1)}
                             <select
                               value={x.kind}
                               onChange={(e) => {
+                                userPicked.current = true
                                 save(
                                   owned.map((a) =>
                                     a.fingerprint === x.fingerprint
@@ -942,7 +1055,10 @@ export function Wardrobe({
                           </label>
                           {wrong && (
                             <p className="warning">
-                              {t('Same category. Try another item.', 'Trùng loại. Hãy thử món khác.')}
+                              {t(
+                                'Same category. Try another item.',
+                                'Trùng loại. Hãy thử món khác.',
+                              )}
                             </p>
                           )}
                           <button
@@ -951,15 +1067,12 @@ export function Wardrobe({
                             aria-pressed={which.length === 1 && which.includes(x.fingerprint)}
                             onClick={() => pair([x])}
                           >
-                            {x.kind && !wrong
-                              ? t(
-                                  'Pair with ' + x.en.toLowerCase(),
-                                  'Phối với ' + x.vi.toLowerCase(),
-                                ) +
+                            {x.kind && !wrong && parts.length > 1
+                              ? t('Use ' + x.en.toLowerCase(), 'Dùng ' + x.vi.toLowerCase()) +
                                 (parts.length === 2 && parts[0].kind === parts[1].kind
                                   ? ' ' + (i + 1)
                                   : '')
-                              : t('Pair', 'Kết hợp')}
+                              : t('See outfit', 'Xem bộ đồ')}
                           </button>
                         </div>
                       </article>
@@ -977,7 +1090,7 @@ export function Wardrobe({
                   ) : (
                     <p>
                       {t(
-                        'These pieces fill the same slot. Pair each separately to compare.',
+                        'These items are the same type. Choose one at a time to compare outfits.',
                         'Hai món trùng loại. Kết hợp riêng từng món để so sánh.',
                       )}
                     </p>
@@ -986,53 +1099,57 @@ export function Wardrobe({
               )}
               {remaining > 0 && (
                 <div className={owned.length ? 'moreCapture' : 'capturePanel'}>
-                  {!owned.length && (
-                    <div className="cameraExample" aria-hidden="true">
-                      <span />
-                      <Shirt />
-                      <i />
-                    </div>
-                  )}
+                  {start && <MixExample {...{ p, t, samples }} />}
                   <div className="captureControls">
-                    {!owned.length && (
+                    {start && (
                       <>
-                        <h2>{t('What do you already own?', 'Bạn đang có món gì?')}</h2>
-                        <p>
+                        <h2>{t('Add your clothes', 'Thêm đồ của bạn')}</h2>
+                        <p className="mixSuggestion">
                           {p.category === 'top'
                             ? t(
-                                'Try trousers, a skirt or a jacket.',
-                                'Thử quần, chân váy hoặc áo khoác.',
+                                'Try jeans, a skirt or a jacket.',
+                                'Thử quần jeans, chân váy hoặc áo khoác.',
                               )
                             : p.category === 'bottom'
                               ? t(
-                                  'Try a shirt, knit or jacket.',
-                                  'Thử áo sơ mi, áo len hoặc áo khoác.',
+                                  'Try a top, sweater or jacket.',
+                                  'Thử áo thun, áo len hoặc áo khoác.',
                                 )
-                              : t(
-                                  'Try a favorite top or trousers.',
-                                  'Thử với áo hoặc quần bạn thích.',
-                                )}
+                              : t('Try a favorite top or trousers.', 'Thử áo hoặc quần bạn thích.')}
                         </p>
                       </>
                     )}
+                    <p className="garmentHint" id="garment-hint">
+                      {start
+                        ? t(
+                            'Add 1 or 2 photos. One garment per photo, no people.',
+                            'Thêm 1–2 ảnh. Mỗi ảnh một món, không chụp người.',
+                          )
+                        : t(
+                            'Add one more garment, photographed on its own.',
+                            'Thêm một ảnh chụp riêng món thứ hai.',
+                          )}
+                    </p>
                     <div className="photoBtns">
                       <button
                         className={owned.length ? 'secondary' : 'primary'}
                         onClick={camera}
+                        aria-describedby="garment-hint"
                         disabled={processing}
                       >
                         <Camera />
                         {owned.length
                           ? t('Take another', 'Chụp thêm')
-                          : t('Open camera', 'Mở camera')}
+                          : t('Take a photo', 'Chụp ảnh')}
                       </button>
                       <button
                         className="secondary"
+                        aria-describedby="garment-hint"
                         onClick={() => upload.current.click()}
                         disabled={processing}
                       >
                         <ImagePlus />
-                        {t('Upload photo', 'Chọn ảnh')}
+                        {start ? t('Upload photos', 'Chọn ảnh') : t('Upload photo', 'Chọn ảnh')}
                       </button>
                     </div>
                     {!owned.length && (
@@ -1042,16 +1159,8 @@ export function Wardrobe({
                             <img key={id} src={byId[id].thumb} alt="" />
                           ))}
                         </span>
-                        <b>{t('Try a sample wardrobe', 'Dùng thử tủ đồ mẫu')}</b>
+                        <b>{t('Try with sample clothes', 'Thử với đồ mẫu')}</b>
                       </button>
-                    )}
-                    {!owned.length && (
-                      <p className="muted">
-                        {t(
-                          'One garment on a light background. No people.',
-                          'Một món trên nền sáng. Không có người trong ảnh.',
-                        )}
-                      </p>
                     )}
                   </div>
                 </div>
@@ -1100,7 +1209,7 @@ export function Wardrobe({
               {processing
                 ? t('Preparing your photo…', 'Đang xử lý ảnh…')
                 : t(
-                    'Free to pair. Photos stay in this tab until you confirm a try-on.',
+                    'Free to mix. Photos stay in this tab until you confirm AI try-on.',
                     'Phối miễn phí. Ảnh chỉ ở thẻ này đến khi bạn xác nhận thử trên người.',
                   )}
             </span>
@@ -1108,13 +1217,25 @@ export function Wardrobe({
           </div>
         </div>
         {valid && (
-          <div ref={focus} tabIndex={-1} className="previewHolder">
+          <div
+            ref={focus}
+            tabIndex={-1}
+            className="previewHolder"
+            role="region"
+            aria-label={t('Your outfit', 'Bộ đồ của bạn')}
+          >
             <OutfitBoard
               items={combo}
               schedule={schedule}
               alternatives={parts}
               onPair={pair}
-              {...{ p, t, cache, onTry, onProduct, mode, pending }}
+              onEdit={editClothes}
+              canReplaceSamples={canReplaceSamples}
+              onTry={(selection, blocked) => {
+                userPicked.current = true
+                onTry(selection, blocked)
+              }}
+              {...{ p, t, cache, onProduct, mode, pending }}
             />
           </div>
         )}

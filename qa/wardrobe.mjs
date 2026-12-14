@@ -123,18 +123,18 @@ try {
       assert.match(await d.innerText(), /780.000/)
       await click('Decrease quantity', d)
       await click('Close', d)
-      await click(/Pair with my clothes/)
+      await click(/Mix & match/)
       await p.locator('.closet').waitFor()
       await shot('camera', true)
       status = 'photos'
       const file = p.locator('input[aria-label="Upload garments"]')
       if (width === 390) {
-        await click('Open camera')
+        await click('Take a photo')
         await p.locator('[role=alert]').waitFor()
         assert.match(await p.locator('[role=alert]').innerText(), /Camera unavailable/)
         if (!wk) {
           await p.evaluate(() => (window.__qaCamera = true))
-          await click('Open camera')
+          await click('Take a photo')
           await p.locator('.shutter:enabled').waitFor()
           await shot('shutter')
           const assertShutter = async () => {
@@ -152,7 +152,7 @@ try {
           assert.equal(await p.evaluate(() => window.__qaTrack.readyState), 'ended')
           await click('Close', d)
           await p.setViewportSize({ width: 568, height: 320 })
-          await click('Open camera')
+          await click('Take a photo')
           await p.locator('.shutter:enabled').waitFor()
           await p.waitForTimeout(180)
           await assertShutter()
@@ -170,7 +170,7 @@ try {
       await file.setInputFiles('public/img/b3.jpg')
       await p.locator('.slotCopy select').first().selectOption('jeans')
       assert.equal(await p.locator('.ownedCards article').count(), 1)
-      await click('Pair with jeans')
+      await click('See outfit')
       await p.locator('.outfitCheck').waitFor()
       await shot('single')
       const solo = p.locator('.soloDay')
@@ -200,7 +200,9 @@ try {
       await shot('combo', true)
       if (width === 360) {
         assert.match(await p.locator('.capNote').innerText(), /Only 2/)
-        assert.match(await p.locator('.pairChoices').innerText(), /Short by 1/)
+        await p.locator('.creditQuote summary').click()
+        assert.match(await p.locator('.creditQuote').innerText(), /Short by 1/)
+        await p.locator('.creditQuote summary').click()
       }
       await click(/^Jeans/, p.locator('.pairChoices'))
       assert.equal(await p.locator('.flatCombo img').count(), 2)
@@ -209,7 +211,7 @@ try {
       assert.equal(network.length, 0)
       if (width === 390) {
         status = 'render'
-        await click(/Try selected outfit · 3/)
+        await click(/Try this outfit on me · 3/)
         await d.waitFor()
         await shot('consent', true)
         assert.equal(await d.locator('.accessories').count(), 0)
@@ -257,7 +259,7 @@ try {
         await click('Shopping bag')
         assert.equal(await d.locator('.bagRow').count(), 1)
         await click('Close', d)
-        await click(/Pair with my clothes/)
+        await click(/Mix & match/)
       }
       status = 'return'
       await click('Remove photo 1')

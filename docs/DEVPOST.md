@@ -47,7 +47,7 @@ The application, catalogue, search and interface were created during the submiss
 
 [Open the studio](https://nep-one-change.doubledrum16.chatgpt.site) · [Source, licence and setup](https://github.com/ntbaoheyhey/nep-studio) · [Screenshots](https://github.com/ntbaoheyhey/nep-studio/tree/main/docs/screenshots)
 
-Select an item and choose Pair with my clothes, or open Studio and try Office and Dinner, then Compare. Mark the trousers already owned. Ask for “Office then dinner under 1.5m, no skirts”. Open My fit. For live access only use your own adult photo after reading the processing notice. A limited testing allowance is separate from the public demo. No purchase is needed.
+Choose **Mix & match** on a shop item, or open Studio and try Office and Dinner, then Compare. Mark the trousers already owned. Ask for “Office then dinner under 1.5m, no skirts”. Open My fit. For live access only use your own adult photo after reading the processing notice. A limited testing allowance is separate from the public demo. No purchase is needed.
 
 ## Next steps
 

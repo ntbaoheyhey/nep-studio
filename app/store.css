@@ -27,7 +27,6 @@
 .anchorItem,
 .photoBtns,
 .localNote,
-.onlyCost,
 .colorNotes,
 .colorNotes span,
 .finder > div:nth-child(2) {
@@ -38,7 +37,6 @@
 .secondaryRow,
 .bagTotal,
 .closetHeader,
-.onlyCost,
 .finder > div:nth-child(2) {
   justify-content: space-between;
 }
@@ -128,6 +126,13 @@
   text-align: left;
   font-weight: 475;
 }
+/* Extend the image button over the item details without moving its center onto a shortcut. */
+.itemOpen::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: var(--frame) 0 0;
+}
 .itemFrame,
 .detailFrame,
 .bagRow img,
@@ -185,19 +190,23 @@
   background: var(--blush);
 }
 .quickPair {
+  max-width: calc(54% - var(--edge) - 3px);
   position: absolute;
   top: calc(var(--frame) - 44px - var(--edge));
   right: var(--edge);
   background: var(--action);
   color: white;
-  padding: 0 16px;
+  padding: 0 clamp(9px, 4cqw, 16px);
   gap: 6px;
   border-radius: 24px;
   min-height: 44px;
   font-size: 0.875rem;
-  font-weight: 685;
+  line-height: 1.2;
+  font-weight: 680;
+  text-wrap: balance;
 }
 .quickTry {
+  max-width: calc(46% - var(--edge) - 3px);
   left: var(--edge);
   right: auto;
   background: white;
@@ -215,34 +224,35 @@
   width: 17px;
   height: 17px;
 }
-@container (max-width: 236px) {
+
+@container (max-width: 275px) {
   .quickPair {
-    padding-inline: 10px;
-    gap: 4px;
-  }
-  .quickPair svg {
-    width: 15px;
-  }
-}
-@container (max-width: 192px) {
-  .quickPair {
-    min-width: 41%;
-    padding-inline: 6px;
+    width: 100%;
+    padding-inline: 4px;
   }
   .quickPair svg {
     display: none;
+  }
+}
+@container (max-width: 196px) {
+  .quickPair {
+    font-size: 0.8125rem;
+    padding-inline: 3px;
+    border-radius: 16px;
+    letter-spacing: -0.015em;
   }
   .starItem {
     background: radial-gradient(circle, white 54%, transparent 56%);
   }
 }
-@container (max-width: 160px) {
+@container (max-width: 165px) {
   .quickPair {
-    padding-inline: 4px;
-    font-size: 0.8125rem;
+    border-radius: 14px;
   }
 }
 .skuInfo {
+  /* The stretched product button receives both pointer events, including its pressed state. */
+  pointer-events: none;
   display: grid;
   position: relative;
   justify-items: start;
@@ -387,11 +397,6 @@
 }
 .pairCTA:hover {
   background: var(--pink);
-}
-.pairCTA > svg {
-  margin-left: auto;
-  width: 21px;
-  height: 21px;
 }
 .pairCTA > span:nth-child(2) {
   display: grid;
@@ -576,50 +581,6 @@
   align-items: start;
   gap: 38px;
 }
-.capturePanel {
-  border: 1px dashed var(--color-control);
-  border-radius: 20px;
-  display: grid;
-  justify-items: center;
-  padding: 38px 22px;
-  text-align: center;
-  background: var(--ice);
-}
-.cameraExample {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 148px;
-  height: 133px;
-  margin-bottom: 30px;
-}
-.cameraExample:before,
-.cameraExample:after {
-  content: '';
-  position: absolute;
-  border: 2px solid var(--brand);
-  inset: 0;
-  background: var(--lemon);
-  border-radius: 14px;
-  transform: rotate(-9deg);
-}
-.cameraExample:after {
-  transform: rotate(7deg);
-  background: var(--surface);
-  left: 20px;
-}
-.cameraExample svg {
-  width: 78px;
-  height: 78px;
-  color: var(--action);
-  z-index: 1;
-  transform: rotate(7deg) translateX(9px);
-  stroke-width: 1.1;
-}
-.captureControls h2 {
-  font-size: 2rem;
-  margin-bottom: 9px;
-}
 .photoBtns {
   justify-content: center;
   gap: 12px;
@@ -756,24 +717,6 @@
 .colorNotes i {
   width: 18px;
   height: 18px;
-}
-.onlyCost {
-  margin: 14px 0 0;
-  border-top: 1px solid var(--rule);
-  padding: 15px 0 4px;
-  gap: 8px;
-  font-size: 0.94rem;
-}
-.onlyCost span {
-  display: grid;
-  color: var(--dim);
-}
-.onlyCost b {
-  color: var(--ink);
-  font-weight: 560;
-}
-.onlyCost strong {
-  white-space: nowrap;
 }
 .finder {
   background: var(--ink);
@@ -1020,22 +963,6 @@
     display: block;
     margin-top: 17px;
   }
-  .capturePanel {
-    padding: 30px 12px;
-    border-radius: 15px;
-  }
-  .cameraExample {
-    width: 106px;
-    height: 94px;
-    margin-bottom: 24px;
-  }
-  .cameraExample svg {
-    width: 56px;
-    height: 56px;
-  }
-  .captureControls h2 {
-    font-size: 1.72rem;
-  }
   .photoBtns {
     gap: 8px;
   }
@@ -1052,7 +979,28 @@
     gap: 10px;
   }
   .ownedCards.justOne {
-    grid-template-columns: minmax(0, 265px);
+    grid-template-columns: minmax(0, 420px);
+  }
+  .ownedCards.justOne article {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .ownedCards.justOne .ownImage {
+    min-height: 150px;
+    aspect-ratio: auto;
+  }
+  .ownedCards.justOne .ownImage img {
+    width: 86%;
+    height: 68%;
+    bottom: 6%;
+  }
+  .ownedCards.justOne .slotCopy {
+    padding: 12px;
+    gap: 9px;
+  }
+  .ownedCards.justOne .slotCopy .wide {
+    margin-top: 0;
   }
   .slotCopy {
     padding: 10px;
@@ -1094,14 +1042,7 @@
   .shopItem {
     --edge: 4px;
   }
-  .pairCTA > svg {
-    display: none;
-  }
 
-  .capturePanel .photoBtns {
-    flex-direction: column;
-    align-items: stretch;
-  }
   .photoBtns button {
     font-size: 0.84rem;
   }
@@ -1156,7 +1097,6 @@
   border-style: dashed;
 }
 .lookHeading,
-.creditQuote,
 .pairChoices {
   display: flex;
   align-items: center;
@@ -1166,8 +1106,8 @@
 .lookHeading {
   flex-wrap: wrap;
 }
-.lookHeading small {
-  color: var(--action);
+.lookHeading h2 {
+  font-size: clamp(1.4rem, 5vw, 1.85rem);
 }
 .lookHeading span {
   color: var(--positive);
@@ -1195,14 +1135,41 @@
   background: var(--action);
   color: #fff;
 }
-.creditQuote {
-  font-size: 0.91rem;
-  line-height: 1.45;
-  flex-wrap: wrap;
-  color: var(--dim);
+.outfitCheck .creditQuote {
+  color: var(--muted);
+  padding: 0;
+  font-size: 0.875rem;
 }
-.creditQuote b {
-  font-weight: 500;
+.outfitCheck .creditQuote summary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--action);
+  cursor: pointer;
+}
+.creditQuote summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+.creditQuote[open] summary::after {
+  transform: rotate(225deg);
+}
+.creditQuote > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.creditQuote > p {
+  margin-block: 5px;
 }
 .capNote {
   font-size: 0.9rem;
@@ -1235,8 +1202,7 @@
   .store .flatCombo img {
     height: 130px;
   }
-  .store .flatCombo figcaption,
-  .store .creditQuote {
+  .store .flatCombo figcaption {
     font-size: 0.86rem;
   }
   .lookHeading span {
@@ -1247,21 +1213,6 @@
   }
 }
 
-.pairChoices button {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 4px;
-  min-height: 56px;
-}
-.pairChoices button span {
-  font-size: 0.77rem;
-  color: var(--dim);
-  font-weight: 450;
-}
-.pairChoices button[aria-pressed='true'] span {
-  color: #fff;
-}
 .pairChoices button:not([aria-pressed='true']):hover {
   background: var(--rule);
 }
@@ -1376,5 +1327,304 @@
   .filterActions button {
     font-size: 0.92rem;
     padding-inline: 14px;
+  }
+}
+
+/* The on-ramp illustrates the free clothing comparison before any camera request. */
+.closetMain.mixStart {
+  max-width: 1100px;
+  margin-top: clamp(24px, 6vh, 68px);
+}
+.capturePanel {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: clamp(28px, 5vw, 72px);
+}
+.mixExample {
+  background: var(--ice);
+  border-radius: 24px;
+  padding: clamp(22px, 3vw, 42px) clamp(16px, 2vw, 28px);
+  text-align: center;
+}
+.mixExample h1 {
+  font-size: clamp(2rem, 3.2vw, 2.95rem);
+  margin: 0 0 28px;
+  line-height: 1.08;
+  font-weight: 950;
+}
+.mixExample h1 em {
+  display: block;
+}
+.mixEquation {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  font-weight: 680;
+}
+.mixEquation > svg {
+  color: var(--action);
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 26px;
+  stroke-width: 3;
+}
+.mixSwatch {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1/1.17;
+  border-radius: 15px;
+  margin-bottom: 10px;
+  background: white;
+  isolation: isolate;
+}
+.mixSwatch img {
+  position: absolute;
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+}
+.extraSample {
+  background: var(--blush);
+}
+.extraSample img:first-child {
+  width: 61%;
+  height: 68%;
+  left: 7%;
+  top: 18%;
+  transform: rotate(-9deg);
+}
+.extraSample img:last-child {
+  width: 60%;
+  height: 63%;
+  bottom: 8%;
+  right: 7%;
+  transform: rotate(9deg);
+}
+.styledSample {
+  background: var(--yellow);
+}
+.styledSample .top {
+  top: 5%;
+  left: 4%;
+  width: 51%;
+  height: 43%;
+}
+.styledSample .bottom {
+  bottom: 5%;
+  height: 53%;
+  left: 12%;
+  width: 48%;
+}
+.styledSample .outer {
+  right: 4%;
+  top: 14%;
+  width: 52%;
+  height: 55%;
+  transform: rotate(9deg);
+}
+.captureControls h2 {
+  font-size: clamp(1.65rem, 2.5vw, 2.1rem);
+  margin: 0 0 8px;
+}
+.captureControls .mixSuggestion {
+  color: var(--ink);
+  font-weight: 600;
+}
+.captureControls .garmentHint {
+  color: var(--muted);
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+.capturePanel .photoBtns {
+  margin: 20px 0 14px;
+  gap: 10px;
+}
+.capturePanel .photoBtns button {
+  flex: 1;
+  padding-inline: 10px;
+  font-size: 0.95rem;
+}
+.capturePanel .demoWardrobe {
+  border: none;
+  background: var(--lemon);
+  border-radius: 16px;
+  min-height: 58px;
+  color: var(--ink);
+  padding: 8px 12px;
+  gap: 14px;
+  margin-bottom: 0;
+}
+.capturePanel .demoWardrobe:hover {
+  background: var(--yellow);
+}
+.mixStart .localNote {
+  justify-content: center;
+  margin-top: 24px;
+}
+.mixStart .localNote b {
+  display: none;
+}
+.mixStart .localNote svg {
+  flex-shrink: 0;
+}
+.moreCapture .garmentHint {
+  text-align: center;
+  margin-top: 14px;
+}
+.moreCapture .photoBtns {
+  margin-top: 12px;
+}
+.outfitCheck .boardGuide,
+.outfitCheck .portraitHint {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+.outfitCheck .portraitHint {
+  margin: 2px 0 8px;
+}
+.outfitCheck .flatCombo {
+  border-radius: 16px;
+  padding: 10px 6px;
+  background: var(--ice);
+}
+.flatCombo figure {
+  min-width: 0;
+}
+.flatCombo figcaption {
+  font-weight: 620;
+  color: var(--ink);
+  padding-inline: 2px;
+}
+.flatCombo img {
+  border-radius: 10px;
+}
+.outfitCheck .pairTotals span {
+  font-size: 1rem;
+  font-weight: 740;
+  white-space: nowrap;
+}
+.outfitCheck .pairTotals {
+  gap: 6px;
+}
+.outfitCheck .link.wide {
+  margin-top: 0;
+}
+.outfitCheck .editMix.wide {
+  margin-top: 4px;
+}
+.outfitCheck .editMix {
+  color: var(--action);
+  background: var(--accent-soft);
+  border-radius: 24px;
+  margin: 0 0 10px;
+}
+.outfitCheck .editMix:hover {
+  background: var(--ice);
+}
+.outfitCheck > .primary {
+  padding-block: 10px;
+}
+@media (min-width: 781px) and (max-width: 970px) {
+  .capturePanel {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .capturePanel .photoBtns button {
+    padding-inline: 6px;
+    font-size: 0.875rem;
+    gap: 5px;
+  }
+  .mixEquation {
+    font-size: 0.8rem;
+    gap: 4px;
+  }
+  .mixEquation > svg {
+    width: 15px;
+  }
+}
+@media (max-width: 780px) {
+  .closetMain.mixStart {
+    max-width: 465px;
+    margin: 12px auto 0;
+  }
+  .capturePanel {
+    display: block;
+  }
+  .mixExample {
+    border-radius: 18px;
+    padding: 16px 11px;
+  }
+  .mixExample h1 {
+    font-size: clamp(1.65rem, 7.6vw, 2.05rem);
+    margin-bottom: 16px;
+  }
+  .mixEquation {
+    font-size: clamp(0.75rem, 3.25vw, 0.875rem);
+    gap: 4px;
+  }
+  .mixEquation > svg {
+    width: 16px;
+    height: 16px;
+  }
+  .mixSwatch {
+    border-radius: 12px;
+    margin-bottom: 7px;
+  }
+  .capturePanel .captureControls {
+    padding-top: 21px;
+  }
+  .capturePanel .photoBtns {
+    margin: 15px 0 10px;
+    gap: 8px;
+  }
+  .capturePanel .photoBtns button {
+    font-size: 0.9rem;
+    padding-inline: 4px;
+    gap: 6px;
+  }
+  .mixStart .localNote {
+    margin-top: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .mixEquation {
+    gap: 2px;
+  }
+  .mixEquation > svg {
+    width: 13px;
+  }
+  .mixExample {
+    padding: 12px 8px;
+  }
+  .mixExample h1 {
+    font-size: 1.55rem;
+    margin-bottom: 12px;
+  }
+  .capturePanel .captureControls {
+    padding-top: 14px;
+  }
+  .capturePanel .photoBtns button {
+    font-size: 0.84rem;
+    gap: 4px;
+  }
+  .capturePanel .photoBtns svg {
+    width: 16px;
+  }
+  .capturePanel .demoWardrobe {
+    padding-inline: 6px;
+    gap: 8px;
+  }
+  .capturePanel .demoWardrobe b {
+    font-size: 0.875rem;
+  }
+  .outfitCheck .pairTotals strong {
+    font-size: 1rem;
   }
 }

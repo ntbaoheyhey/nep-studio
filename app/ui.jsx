@@ -410,8 +410,8 @@ export function Catalog({ t, q, ids, apply, swap, side, setModal, owned, toggleO
         <>
           <p>
             {t(
-              'Pin pieces to keep in your first look. We’ll find the rest. Use Pair in Shop for photos of your own clothes.',
-              'Ghim món cho bộ đầu. Nếp sẽ phối phần còn lại. Để dùng ảnh đồ riêng, chọn Phối trong Cửa hàng.',
+              'Pin pieces to keep in your first look. We’ll find the rest. Use Mix & match in Shop to add your own clothes.',
+              'Ghim món cho bộ đầu. Nếp sẽ phối phần còn lại. Để dùng ảnh đồ riêng, chọn Phối đồ sẵn có trong Cửa hàng.',
             )}
           </p>
           <Occasions t={t} value={first} set={setFirst} exclude={q.second} />
@@ -750,8 +750,8 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
       )}
       <p className="ruleHint">
         {t(
-          'Studio plans with catalogue pieces. For two occasions, keep the bottom and change the top or add or remove a jacket. Your photos stay in Pair.',
-          'Studio chỉ dùng đồ trong danh mục. Cho hai dịp, giữ quần hoặc váy, rồi đổi áo hoặc thêm hay bỏ áo khoác. Ảnh riêng nằm ở mục Phối với đồ của mình.',
+          'Studio plans with catalogue pieces. For two occasions, keep the bottom and change the top or add or remove a jacket. Use Mix & match in Shop for your own clothes.',
+          'Studio chỉ dùng đồ trong danh mục. Cho hai dịp, giữ quần hoặc váy, rồi đổi áo hoặc thêm hay bỏ áo khoác. Dùng Phối đồ sẵn có trong Cửa hàng để thêm đồ của bạn.',
         )}
       </p>
       {dateNotice && (

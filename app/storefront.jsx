@@ -7,7 +7,7 @@ import {
   Search,
   ShoppingBag,
   Heart,
-  Camera,
+  UserRound,
   Plus,
   Minus,
   X,
@@ -18,7 +18,6 @@ import {
   Shirt,
   ExternalLink,
   Layers,
-  ScanLine,
 } from 'lucide-react'
 import { catalog, byId, occasions, labels, fabric, sizes } from '../lib/catalog.mjs'
 import { advise, fold, outsideChart } from '../lib/engine.mjs'
@@ -295,6 +294,8 @@ export default function Storefront({
     p = byId[id]?.id ? byId[id] : null
   const wardrobe = part === 'wardrobe' && !!p
   const name = (x) => t(x.en, x.vi)
+  const tryLabel = t('Try on me', 'Thử trên ảnh')
+  const mixLabel = t('Mix & match', 'Phối đồ sẵn có')
   const size = p ? selected[id] || advise(p, body).row?.label || '' : ''
   const advice = p ? advise(p, body) : null
   const outside = p ? outsideChart(p, body, size) : []
@@ -480,7 +481,7 @@ export default function Storefront({
     stars: t('Saved pieces', 'Món đã lưu'),
     cart: t('Shopping bag', 'Giỏ hàng'),
     fit: t('My fit', 'Số đo của tôi'),
-    render: t('Try on me', 'Thử trên ảnh'),
+    render: tryLabel,
     menu: t('Menu', 'Trình đơn'),
     filters: t('Filter & sort', 'Lọc và sắp xếp'),
   }
@@ -688,8 +689,10 @@ export default function Storefront({
                           className="itemOpen"
                           onClick={() => open('product/' + x.id)}
                           aria-label={name(x)}
+                          aria-describedby={'price-' + x.id}
+                          title={tint(x, t)}
                         >
-                          <div className="itemFrame">
+                          <span className="itemFrame">
                             <img
                               src={x.thumb}
                               alt={name(x)}
@@ -697,39 +700,37 @@ export default function Storefront({
                               decoding="async"
                               fetchPriority="low"
                             />
-                          </div>
-                          <span className="skuInfo">
-                            <small>{x.brand}</small>
-                            <strong>{name(x)}</strong>
-                            <span>{money(x.price)}</span>
-                            <i style={{ background: x.hex }} title={tint(x, t)} />
                           </span>
                         </button>
+                        <span className="skuInfo">
+                          <small>{x.brand}</small>
+                          <strong>{name(x)}</strong>
+                          <span id={'price-' + x.id}>{money(x.price)}</span>
+                          <i style={{ background: x.hex }} aria-hidden="true" />
+                        </span>
                         {heart(x)}
                         <button
                           className="quickPair quickTry"
                           onPointerEnter={warmTry}
                           onFocus={warmTry}
-                          aria-label={t('Try on · ', 'Thử ảnh · ') + name(x)}
+                          aria-label={tryLabel + ' · ' + name(x)}
                           onClick={() => {
                             quick.current = x.id
                             open('product/' + x.id)
                           }}
                         >
-                          <ScanLine />
-                          <span>{t('Try on', 'Thử ảnh')}</span>
+                          <UserRound aria-hidden="true" />
+                          <span>{tryLabel}</span>
                         </button>
                         <button
                           className="quickPair"
                           onPointerEnter={warmWardrobe}
                           onFocus={warmWardrobe}
-                          aria-label={
-                            t('Pair with my clothes · ', 'Phối với đồ của mình · ') + name(x)
-                          }
+                          aria-label={mixLabel + ' · ' + name(x)}
                           onClick={() => open('wardrobe/' + x.id)}
                         >
-                          <Camera />
-                          <span>{t('Pair', 'Phối')}</span>
+                          <Layers aria-hidden="true" />
+                          <span>{mixLabel}</span>
                         </button>
                       </article>
                     ))}
@@ -744,7 +745,7 @@ export default function Storefront({
                     {wardrobe ? name(p) : t('Collection', 'Bộ sưu tập')}
                   </button>
                   <span>/</span>
-                  <span>{wardrobe ? t('Your wardrobe', 'Đồ của bạn') : name(p)}</span>
+                  <span>{wardrobe ? mixLabel : name(p)}</span>
                 </div>
                 {wardrobe ? (
                   <Wardrobe
@@ -786,12 +787,12 @@ export default function Storefront({
                         onFocus={warmTry}
                         onClick={() => startTry([])}
                       >
-                        <Camera />
+                        <UserRound aria-hidden="true" />
                         {cache.current[p.id]?.file
                           ? t('View result', 'Xem kết quả')
                           : pending.has(p.id)
                             ? t('Retrieve result · 0 new credits', 'Lấy lại kết quả · 0 lượt mới')
-                            : t('Try this item · 1 credit', 'Thử trên ảnh · 1 lượt')}
+                            : tryLabel + t(' · 1 credit', ' · 1 lượt')}
                       </button>
                       <button
                         className="pairCTA"
@@ -800,15 +801,17 @@ export default function Storefront({
                         onClick={() => open('wardrobe/' + id)}
                       >
                         <span className="lens">
-                          <ScanLine />
+                          <Layers aria-hidden="true" />
                         </span>
                         <span>
-                          <b>{t('Pair with my clothes', 'Phối với đồ của mình')}</b>
+                          <b>{mixLabel}</b>
                           <span>
-                            {t('Take or upload 1–2 photos', 'Chụp hoặc chọn ảnh 1–2 món')}
+                            {t(
+                              'See it with 1–2 pieces you own, for free.',
+                              'Phối miễn phí với 1–2 món bạn có.',
+                            )}
                           </span>
                         </span>
-                        <Camera />
                       </button>
                       <p className="desc">{t(...descriptions[id])}</p>
                       <div className="sizeTop">

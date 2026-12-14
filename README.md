@@ -2,11 +2,11 @@
 
 Nếp helps a shopper plan an outfit around something they already own. Start with a piece or describe two occasions in English or Vietnamese. Keep the same bottom and change one top or add or remove a jacket. See what to pack and what the union of unowned pieces costs.
 
-[Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Wardrobe pairing](docs/SHOP.md) · [Open Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
+[Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Mix & match](docs/SHOP.md) · [Open Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio) · [Research](docs/RESEARCH.md) · [Decisions](docs/DECISIONS.md) · [Assets](docs/ASSETS.md)
 
 [Previous 28s walkthrough · Vietnamese, simulated camera](docs/wardrobe-navigation.mp4) · [Previous English walkthrough · 2m 09s](docs/walkthrough.mp4) · [Verification](docs/QA.md) · [Pilot economics](docs/BUSINESS.md) · [Submission](docs/SUBMISSION.md)
 
-![Nếp on mobile showing Shop, color and size filters, wardrobe pairing and Studio](docs/screenshots/shop/navigation.jpg)
+![Nếp on mobile showing the shop, wardrobe example, garment selection and outfit board](docs/screenshots/shop/navigation.jpg)
 
 [Current release checks](docs/FIELD.md) · [Earlier prototype evaluation](docs/EVALUATION.md) · [Offline pilot audit](docs/PILOT-AUDIT.md)
 
@@ -15,6 +15,12 @@ Nếp helps a shopper plan an outfit around something they already own. Start wi
 The shop opens in English. Choose **VI** for Vietnamese. Nếp remembers an explicit language choice on this device. In **Filter & sort**, select any number of color families and one in-stock size. The count updates before you leave the panel. Return from a product to keep your filters and scroll position.
 
 [Shop on desktop](docs/screenshots/shop/grid1440.jpg) · [Filter on mobile](docs/screenshots/shop/filters.png) · [Interface and performance checks](docs/REFRESH.md)
+
+## Mix & match or try on me?
+
+Choose **Mix & match** on any piece to see it with clothes you own. Take or upload one photo per garment, up to two. Pick the garment type, then select **See outfit** for one garment, or choose a combination for two. **Try with sample clothes** opens a free example without asking for a camera or portrait.
+
+Use **Try on me** for one shop item or **Try this outfit on me** for a selected combination. These actions open the separate full-body photo and review step. The app quotes the AI cost before asking for consent.
 
 ## Try without credits
 

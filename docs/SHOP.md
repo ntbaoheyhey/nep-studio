@@ -1,20 +1,26 @@
-# Shop and wardrobe • 14 December 2026
+# Shop and wardrobe • 15 December 2026
 
-[Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Example product](https://nep-one-change.doubledrum16.chatgpt.site/#product/t1) · [Pair with your clothes](https://nep-one-change.doubledrum16.chatgpt.site/#wardrobe/t1) · [Two-occasion Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio)
+[Shop](https://nep-one-change.doubledrum16.chatgpt.site/) · [Example product](https://nep-one-change.doubledrum16.chatgpt.site/#product/t1) · [Mix & match](https://nep-one-change.doubledrum16.chatgpt.site/#wardrobe/t1) · [Two-occasion Studio](https://nep-one-change.doubledrum16.chatgpt.site/#studio)
 
-The store starts with products. The phone grid has two columns and a wide screen has four. A shopper can go straight from a product to a sized bag line. Camera pairing is entirely optional. The header keeps the same bag and saved products across Shop and Studio. Studio has separate named actions for saved looks and its shopping list. Confirm sizes before transferring a plan to the bag. All labels are fictional and checkout handoffs remain simulations.
+The store starts with products. The phone grid has two columns and a wide screen has four. A shopper can go straight from a product to a sized bag line. Using the camera is optional. The header keeps the same bag and saved products across Shop and Studio. Studio has separate named actions for saved looks and its shopping list. Confirm sizes before transferring a plan to the bag. All labels are fictional and checkout handoffs remain simulations.
 
 ## Search by color and size
 
 **Filter & sort** accepts multiple color families and one in-stock size. The swatches come from the catalogue. Selecting Red and Green shows both families. Selecting XS narrows them to three pieces because the green sweater is sold out in that size. Clear a single filter above the grid, or clear the full selection. The size filter does not choose a purchase size or override measurement guidance.
 
-## Try the pairing flow
+## See a piece with your own clothes
 
-1. Open the ribbed knit tank. Inspect the chart and choose M. Tap **Pair with my clothes** or use the direct camera action on a product card.
-2. Choose the free sample wardrobe, allow a camera preview or choose a local photo. Shoot one whole garment per image. No person in the garment shots. JPEG, PNG or WebP up to 20 MB before local normalization. The shutter creates a still and closes the stream. If camera access is denied, the native capture input or library works independently. The browser requests no microphone.
-3. Add up to two garments and identify their types. Use jeans and a cardigan to see both individual pairings and the combined look. Use jeans and a skirt to compare two alternatives. A top cannot occupy the same slot as another top. The original store item remains in each combination. Color feedback uses a central color sample and corner-background heuristic. Patterned garments or busy backdrops can mislead it.
-4. The free local board distinguishes owned garments and one new purchase. Only the store item can enter the bag. Select the try-on button if an AI preview is needed. Inspect the quoted count, supply a separate full-length adult portrait with rights, then opt in. Items already rendered in a matching prefix can be reused. If public capacity is insufficient, select a less expensive pairing or keep comparing locally.
+**Mix & match** compares garment photos for free. **Try on me** opens an optional AI preview of one store item using a separate full-body photo. Neither shortcut starts a paid request or turns on the camera.
+
+![Shop actions, Mix & match, choosing a garment and the resulting outfit](screenshots/shop/navigation.jpg)
+
+1. Open the ribbed knit tank. Inspect the chart and choose M. Tap **Mix & match** here or on the product card. The example shows your chosen item with two complementary sample garments.
+2. Select **Try with sample clothes**, **Take a photo**, or **Upload photos**. Shoot one whole garment per image. No person in the garment shots. JPEG, PNG or WebP up to 20 MB before local normalization. The shutter creates a still and closes the stream. If camera access is denied, the native capture input or library works independently. The browser requests no microphone.
+3. Pick the type of each item. Tap **See outfit** for a single garment. For two items, choose one or tap **Use both pieces** when the types are compatible. Use jeans and a cardigan to see both individual pairings and the combined look. Use jeans and a skirt to compare two alternatives. A top cannot occupy the same slot as another top. The original store item remains in each combination. Color feedback uses a central color sample and corner-background heuristic. Patterned garments or busy backdrops can mislead it.
+4. The free local board distinguishes owned garments and one new purchase. Only the store item can enter the bag. Tap **How AI credits work** to compare costs. Choose **Try this outfit on me** for an optional personal preview. Inspect the quoted count, supply a separate full-length adult portrait with rights, then opt in. Items already rendered in a matching prefix can be reused. If public capacity is insufficient, select a less expensive pairing or keep comparing locally.
 5. A completed run can be downloaded. Select a size on the product page or add the store piece directly from a finished preview with a size chosen. The demo accepts no payments.
+
+The two sample entry points open a two-piece outfit when only two public or session credits are available and a fresh three-item preview would exceed that amount. Switch to **Both** to see the full outfit for free. If a limit arrives late, the app respects manual selections. **Use my own clothes** clears an unrendered sample and returns to the photo options. **Edit my clothes** retains personal items and avoids silently removing saved or pending image results.
 
 ## Data handling
 

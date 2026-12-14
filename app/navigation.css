@@ -244,9 +244,6 @@ main:has(> .studio) {
 .store .starItem {
   scroll-margin-block: 6px;
 }
-.store .cameraExample {
-  scroll-margin-block: 8px;
-}
 .sheethead {
   flex: none;
   background: var(--chrome-bg);
@@ -927,7 +924,7 @@ html:has(.navDialog[open]) {
   color: var(--ink);
 }
 .pairTotals strong {
-  font: 870 1.44rem/1.2 var(--display);
+  font: 850 1.1rem/1.3 var(--display);
 }
 .pairTotals span {
   font-size: 0.875rem;

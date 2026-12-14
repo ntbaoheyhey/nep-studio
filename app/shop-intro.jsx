@@ -55,7 +55,7 @@ export function ShopIntro({ t, mode, saved, sample, start, studio }) {
           'Thử ảnh AI · 1 lượt mỗi món · Còn ' + room + ' lượt',
         )
       : t(
-          'AI photos unavailable. Pairing is still free.',
+          'AI try-on is unavailable. Mix & match is free.',
           'Hết lượt thử AI. Bạn vẫn có thể phối miễn phí.',
         )
   const example =
