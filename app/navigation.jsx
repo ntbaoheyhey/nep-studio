@@ -84,13 +84,18 @@ export function SiteHeader({
       <header className="siteHeader">
         <div className="bar">
           <button className="logo" aria-label="Nếp" onClick={() => activate('home')}>
+            <img src="/favicon.svg" alt="" width="40" height="40" />
             Nếp
           </button>
           <nav aria-label={t('Main navigation', 'Điều hướng chính')}>
             <NavigationLinks {...{ t, current, activate }} />
           </nav>
           <div className="tools">
-            <button className="language" onClick={language}>
+            <button
+              className="language"
+              title={vi ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+              onClick={language}
+            >
               {vi ? 'EN' : 'VI'}
             </button>
             <button

@@ -30,6 +30,7 @@ async function test(width, lang, sku) {
   }
   try {
     await p.goto(url + '#wardrobe/' + sku, { waitUntil: 'networkidle', timeout: 32000 })
+    if (lang === 'vi') await p.locator('header .language').click()
     await p.locator('.demoWardrobe').waitFor()
     await check('intro')
     await p.locator('.demoWardrobe').click()

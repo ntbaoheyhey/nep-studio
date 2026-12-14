@@ -1,10 +1,5 @@
-/* Editorial store on a light canvas, with an opaque surface behind price and focus targets. */
 :root {
   --color-on-primary: #fff;
-  --color-muted: #645954;
-  --color-control: #92847d;
-  --accent-soft: #f5eae9;
-  --positive: #24543f;
   --space-unit: 8px;
   --press-time: 115ms;
   --tap: 44px;
@@ -67,7 +62,7 @@ select {
 figcaption,
 .intro,
 small {
-  color: var(--color-muted);
+  color: var(--muted);
 }
 input[type='checkbox'] {
   margin-right: 4px;
@@ -104,9 +99,9 @@ strong {
   width: 100%;
   gap: 8px;
   justify-content: space-between;
-  color: #4d3934;
-  background: #f7f1ec;
-  border: 1px solid #eaded6;
+  color: var(--ink);
+  background: var(--ice);
+  border: 1px solid var(--rule);
   margin: 17px 0 4px;
   padding: 12px 15px;
   min-height: 58px;
@@ -114,7 +109,7 @@ strong {
   text-align: left;
 }
 .planCost:hover {
-  background: #f3e8e3;
+  background: var(--accent-soft);
 }
 .planCost span,
 .planCost b {
@@ -128,7 +123,7 @@ strong {
   text-align: right;
 }
 .planCost b {
-  color: var(--wine);
+  color: var(--action);
   font-size: 1.025rem;
   line-height: 1.2;
   font-weight: 660;
@@ -136,13 +131,13 @@ strong {
   font-variant-numeric: tabular-nums;
 }
 .planCost span:first-child b {
-  color: #49352f;
+  color: var(--ink);
   font-weight: 570;
 }
 .planCost svg {
   width: 17px;
   height: 17px;
-  color: var(--wine);
+  color: var(--action);
 }
 .rowhead {
   margin-top: 14px;
@@ -162,10 +157,10 @@ strong {
 }
 .summary h3,
 .repair h3 {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 1.55rem;
-  font-weight: 500;
-  line-height: 1.12;
+  font-weight: 865;
+  line-height: 1.15;
   letter-spacing: -0.02em;
   margin: 8px 0 13px;
 }
@@ -173,7 +168,7 @@ strong {
   justify-content: space-between;
   flex-wrap: wrap;
   font-size: 0.94rem;
-  color: var(--wine);
+  color: var(--action);
 }
 .compareGrid article {
   display: flex;
@@ -184,7 +179,7 @@ strong {
 }
 .compareGrid p {
   font-size: 0.9rem;
-  color: #564943;
+  color: var(--muted);
 }
 .compareGrid .mini .caption {
   top: auto;
@@ -203,14 +198,14 @@ strong {
   padding: 0;
 }
 .repair {
-  background: #f6f2ec;
-  border: 1px solid #e1d5c7;
+  background: var(--lemon);
+  border: 1px solid var(--rule);
   border-radius: 16px;
   padding: 16px 18px;
   margin: 13px 0 22px;
 }
 .repair small {
-  color: var(--wine);
+  color: var(--action);
   display: flex;
   gap: 7px;
   align-items: center;
@@ -239,13 +234,13 @@ strong {
   mix-blend-mode: multiply;
 }
 .replace s {
-  color: #675a52;
+  color: var(--muted);
 }
 .delta {
   font-variant-numeric: tabular-nums;
   justify-content: space-between;
   padding-top: 10px;
-  border-top: 1px solid #d9cec2;
+  border-top: 1px solid var(--rule);
 }
 .delta span {
   color: var(--positive);
@@ -261,7 +256,7 @@ strong {
   height: min(36vh, 300px);
   width: 100%;
   object-fit: contain;
-  background: #f3eee9;
+  background: var(--paper);
   border-radius: 12px;
 }
 .photos figcaption {
@@ -280,11 +275,11 @@ strong {
   margin-bottom: 6px;
 }
 .board {
-  background: linear-gradient(150deg, #f9f6f2, #ece7e1);
+  background: var(--paper);
   padding-inline: 6%;
 }
 .board img {
-  filter: drop-shadow(1px 4px 8px #4334250b);
+  filter: drop-shadow(1px 4px 8px #11142a0c);
 }
 .own[aria-pressed='true'] {
   font-weight: 680;
@@ -341,7 +336,7 @@ strong {
     min-height: 44px;
   }
   .editor h1 {
-    margin: 0 0 4px;
+    margin: 8px 0 4px;
   }
   .planCost {
     margin: 12px 0 0;
@@ -440,7 +435,7 @@ strong {
   gap: 0;
   text-align: center;
   padding: 14px 0;
-  background: var(--paper);
+  background: var(--ice);
 }
 .planCost.bill span {
   display: flex;
@@ -455,7 +450,7 @@ strong {
   align-self: stretch;
 }
 .planCost.bill span + span {
-  border-left: 1px solid #d8cfc6;
+  border-left: 1px solid var(--rule);
 }
 .planCost.bill b {
   color: var(--ink);
@@ -463,7 +458,7 @@ strong {
   white-space: nowrap;
 }
 .planCost.bill span:last-child b {
-  color: var(--wine);
+  color: var(--action);
   font-weight: 710;
 }
 .evidence {
@@ -472,13 +467,13 @@ strong {
   font-size: 0.9rem;
   text-align: center;
   margin: 14px 0;
-  color: #524844;
+  color: var(--muted);
 }
 .newTotal {
   display: flex;
   gap: 12px;
   justify-content: space-between;
-  border-top: 1px solid #d9cec2;
+  border-top: 1px solid var(--rule);
   padding: 13px 0 3px;
 }
 .newTotal div {
@@ -491,7 +486,7 @@ strong {
 }
 .newTotal b {
   font-size: 1.09rem;
-  color: var(--wine);
+  color: var(--action);
 }
 .newTotal div + div b {
   color: var(--positive);
@@ -573,7 +568,7 @@ strong {
 
 .compareGrid .mini {
   padding-bottom: 30px;
-  background: #f3eee8;
+  background: var(--paper);
 }
 .compareGrid .mini .caption {
   height: 30px;
@@ -582,9 +577,9 @@ strong {
   width: 100%;
   border-radius: 0;
   text-align: center;
-  color: #53443c;
+  color: var(--muted);
   line-height: 20px;
-  background: #f3eee8;
+  background: var(--paper);
   backdrop-filter: none;
 }
 .compareGrid .mini .board {
@@ -592,7 +587,7 @@ strong {
 }
 .inlineBody {
   margin: 12px 0;
-  border: 1px solid #c1b2a8;
+  border: 1px solid var(--color-control);
   border-radius: 12px;
   min-width: 0;
 }
@@ -607,7 +602,7 @@ strong {
   margin: 14px 0;
   padding: 16px;
   border-radius: 15px;
-  background: #f6f3ec;
+  background: var(--lemon);
 }
 .whyBuy .wide,
 .strategy .wide {
@@ -650,14 +645,14 @@ strong {
 }
 .witness b {
   margin-top: auto;
-  color: var(--wine);
+  color: var(--action);
 }
 .whyBuy p,
 .strategy p {
   font-size: 0.9rem;
 }
 .content .whyBuy .warning {
-  color: #883728;
+  color: var(--alert);
 }
 .strategyRow {
   display: grid;
@@ -665,7 +660,7 @@ strong {
   gap: 2px;
   font-size: 0.93rem;
   padding: 12px 0;
-  border-top: 1px solid #d8d1c4;
+  border-top: 1px solid var(--rule);
 }
 .strategyRow small {
   grid-column: 1/-1;
@@ -704,12 +699,12 @@ strong {
   font-size: 0.875rem;
 }
 .strategyRow + .strategyRow {
-  border-top: 1px solid #cdc5bb;
+  border-top: 1px solid var(--rule);
 }
 .activeQueue {
   position: sticky;
   top: -18px;
-  background: #fffefa;
+  background: var(--surface);
   padding: 12px 0;
   z-index: 2;
   border-bottom: 1px solid var(--rule);
@@ -719,11 +714,11 @@ strong {
 .activeQueue progress {
   width: 100%;
   height: 8px;
-  accent-color: var(--wine);
+  accent-color: var(--action);
 }
 .activeQueue span {
   font-weight: 600;
-  color: var(--wine);
+  color: var(--action);
 }
 .activeQueue button {
   justify-self: start;
@@ -732,7 +727,7 @@ strong {
   font-size: 0.95rem;
 }
 .layerReview .chip[download] {
-  color: var(--wine);
-  border-color: var(--wine);
+  color: var(--action);
+  border-color: var(--action);
   width: 100%;
 }

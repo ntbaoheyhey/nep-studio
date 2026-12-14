@@ -25,6 +25,7 @@ const check = async (width, height) => {
       return r.fulfill({ json: { live: false, available: 0 } })
     })
     await p.goto(address, { waitUntil: 'networkidle', timeout: 30000 })
+    await p.locator('header .language').click()
     await p.evaluate(() => document.fonts.ready)
     const nav = p.getByRole('navigation')
     const tab = (name) => nav.getByRole('button', { name }).click()

@@ -37,7 +37,7 @@ export const ocIcon = {
 }
 export const showIds = (ids) => [ids[1], ids[0], ids[2]].filter(Boolean)
 export const keyFor = (ids) => ids.join('-')
-export function Sheet({ title, close, children, big = false, t, panel = '' }) {
+export function Sheet({ title, close, children, big = false, t, panel = '', kind }) {
   const el = useRef(null)
   const onDismiss = useRef(close)
   onDismiss.current = close
@@ -125,6 +125,7 @@ export function Sheet({ title, close, children, big = false, t, panel = '' }) {
         }}
         className={[big ? 'big' : '', panel ? 'navDialog' : ''].join(' ')}
         data-panel={panel || undefined}
+        data-sheet={panel || kind}
       >
         <div className="tray">
           <div className="sheethead">
@@ -277,7 +278,9 @@ export function Profile({
         t={t}
         look={look}
         q={{ ...q, body: form }}
-        measure={() => document.querySelector('dialog input[type=number]:placeholder-shown')?.focus()}
+        measure={() =>
+          document.querySelector('dialog input[type=number]:placeholder-shown')?.focus()
+        }
         accept={(f, o) => {
           update(form)
           applyLook(f, o)
@@ -529,7 +532,10 @@ export function reason(t, r) {
   return (
     {
       budget:
-        t('Minimum spend ', 'Tối thiểu ') + money(r.min) + t('. Add ', '. Cần thêm ') + money(r.gap),
+        t('Minimum spend ', 'Tối thiểu ') +
+        money(r.min) +
+        t('. Add ', '. Cần thêm ') +
+        money(r.gap),
       repeat: t(
         'No identical outfit fits both occasions. Switch back to one change.',
         'Không thể mặc lại cùng bộ. Hãy chuyển về đổi một món.',

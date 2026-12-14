@@ -539,6 +539,10 @@ export function OutfitBoard({
     </section>
   )
 }
+function focusWardrobe(node) {
+  if (node && document.activeElement === document.body) node.focus({ preventScroll: true })
+}
+
 export function Wardrobe({
   p,
   t,
@@ -803,7 +807,7 @@ export function Wardrobe({
     <div className="closet">
       <div className="closetHeader">
         <div>
-          <h1 id="product-title" tabIndex={-1}>
+          <h1 ref={focusWardrobe} id="product-title" tabIndex={-1}>
             {t('Pair with my clothes', 'Phối với đồ của mình')}
           </h1>
           <p>

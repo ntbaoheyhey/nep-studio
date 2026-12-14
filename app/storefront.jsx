@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { NavigationLinks, SiteHeader } from './navigation'
+import { ShopIntro } from './shop-intro'
 import {
   Search,
   ShoppingBag,
@@ -19,32 +20,16 @@ import {
   Layers,
   ScanLine,
 } from 'lucide-react'
-import { catalog, byId, occasions, labels, fabric } from '../lib/catalog.mjs'
+import { catalog, byId, occasions, labels, fabric, sizes } from '../lib/catalog.mjs'
 import { advise, fold, outsideChart } from '../lib/engine.mjs'
 import { addLine, replaceVariant } from '../lib/wardrobe.mjs'
 import { availableUnits } from '../lib/stock.mjs'
+import { colors, matchesVariant } from '../lib/shop-filters.mjs'
 import { dims } from '../lib/validate.mjs'
 import { Sheet, money } from './ui'
-import { Try, EraseNotice } from './forms'
-import { Wardrobe } from './wardrobe'
+import { EraseNotice } from './try-feedback'
+import { Try, Wardrobe, warmTry, warmWardrobe } from './deferred'
 
-function modeSummary(mode) {
-  if (mode.loading)
-    return [
-      'Pair for free. AI previews use 1 credit per item.',
-      'Phối miễn phí. Thử ảnh AI dùng 1 lượt mỗi món.',
-    ]
-  const n = Math.min(mode.available, mode.sessionRemaining ?? 6)
-  if (!mode.live || !n)
-    return [
-      'Pair for free. Public AI previews unavailable.',
-      'Phối miễn phí. Hiện hết lượt thử AI công khai.',
-    ]
-  return [
-    'Pair for free. Try on · 1 credit per item. ' + n + ' left.',
-    'Phối miễn phí. Thử ảnh · 1 lượt mỗi món. Còn ' + n + ' lượt.',
-  ]
-}
 export const order = [
   't1',
   'b1',
@@ -66,7 +51,7 @@ export const order = [
   'o4',
 ]
 const category = {
-  all: ['All pieces', 'Tất cả'],
+  all: ['All', 'Tất cả'],
   top: ['Tops', 'Áo'],
   bottom: ['Bottoms', 'Quần & váy'],
   outer: ['Outerwear', 'Áo khoác'],
@@ -145,6 +130,21 @@ const descriptions = {
     'Sơ mi lanh kẻ mảnh, thoáng nhẹ, có thể khoác ngoài áo sát nách.',
   ],
 }
+const shades = new Map(catalog.map((item) => [item.color, item.hex]))
+function ColorLabel({ tone, t }) {
+  const group = colors[tone]
+  return (
+    <>
+      <span className="toneSamples" aria-hidden="true">
+        {group.shades.slice(0, 2).map((name) => (
+          <i key={name} style={{ background: shades.get(name) }} />
+        ))}
+      </span>
+      {t(...group.label)}
+    </>
+  )
+}
+
 function remember(key, value) {
   try {
     localStorage.setItem('nep:store:' + key, JSON.stringify(value))
@@ -271,6 +271,8 @@ export default function Storefront({
   }, [route])
   const [cat, setCat] = useState('all'),
     [occ, setOcc] = useState(''),
+    [tones, setTones] = useState([]),
+    [inStock, setInStock] = useState(''),
     [sort, setSort] = useState('edit'),
     [query, search] = useState(''),
     [searching, toggleSearch] = useState(false)
@@ -293,8 +295,6 @@ export default function Storefront({
     p = byId[id]?.id ? byId[id] : null
   const wardrobe = part === 'wardrobe' && !!p
   const name = (x) => t(x.en, x.vi)
-  const intro = modeSummary(trial.mode)
-  const room = trial.mode.live ? Math.min(trial.mode.available, trial.mode.sessionRemaining ?? 6) : 0
   const size = p ? selected[id] || advise(p, body).row?.label || '' : ''
   const advice = p ? advise(p, body) : null
   const outside = p ? outsideChart(p, body, size) : []
@@ -370,7 +370,7 @@ export default function Storefront({
     }
   }, [searching, route])
   // A filter applied while deep in a grid must show its first matching row.
-  const filterKey = JSON.stringify([cat, occ, label, sort, query])
+  const filterKey = JSON.stringify([cat, occ, label, sort, query, tones, inStock])
   const lastFilter = useRef(filterKey)
   useLayoutEffect(() => {
     if (lastFilter.current === filterKey) return
@@ -430,7 +430,14 @@ export default function Storefront({
   const close = () => {
     if (!busy) show('')
   }
+  function toggleColor(key) {
+    setTones((current) =>
+      current.includes(key) ? current.filter((k) => k !== key) : [...current, key],
+    )
+  }
   function reset() {
+    setTones([])
+    setInStock('')
     setCat('all')
     search('')
     setOcc('')
@@ -451,6 +458,8 @@ export default function Storefront({
     setPair([])
     open('product/' + id)
   }
+  const refinements = Boolean(occ || label || sort !== 'edit' || tones.length || inStock)
+  const term = fold(query.trim())
   const products = order
     .map((k) => byId[k])
     .filter(
@@ -459,9 +468,11 @@ export default function Storefront({
         (!favoriteOnly || stars.includes(x.id)) &&
         (!occ || x.occasions.includes(occ)) &&
         (!label || label === x.brand) &&
-        fold(
-          [x.brand, x.en, x.vi, tint(x, t), x.color, x.material, fabric[x.material]].join(' '),
-        ).includes(fold(query.trim())),
+        matchesVariant(x, tones, inStock) &&
+        (!term ||
+          fold(
+            [x.brand, x.en, x.vi, tint(x, t), x.color, x.material, fabric[x.material]].join(' '),
+          ).includes(term)),
     )
   if (sort !== 'edit')
     products.sort((a, b) => (sort === 'low' ? a.price - b.price : b.price - a.price))
@@ -550,80 +561,26 @@ export default function Storefront({
                 className="shopList"
                 aria-label={t('Product collection', 'Danh sách sản phẩm')}
               >
-                <div className="shopTitle">
-                  <div>
-                    <h1>
-                      {favoriteOnly ? (
-                        t('Saved pieces', 'Món đã lưu')
-                      ) : vi ? (
-                        <>
-                          Chọn <em>món đồ</em>
-                        </>
-                      ) : (
-                        <>
-                          Shop <em>the pieces</em>
-                        </>
-                      )}
-                    </h1>
-                    <p>{t(...intro)}</p>
-                  </div>
-                  {(!kept.length ||
-                    (kept.length === 2 &&
-                      kept.every((x) => x.sample) &&
-                      kept.some((x) => x.kind === 'jeans') &&
-                      kept.some((x) => x.kind === 'cardigan'))) &&
-                  !favoriteOnly ? (
-                    <button
-                      className="studioTeaser sampleEntry"
-                      onClick={() => {
-                        showSample(true)
-                        open('wardrobe/t1')
-                      }}
-                    >
-                      <span className="duo" aria-hidden="true">
-                        {['t1', 'b3', 'o2'].map((sku) => (
-                          <img key={sku} src={byId[sku].thumb} alt="" />
-                        ))}
-                      </span>
-                      <span>
-                        <small>{t('Free sample wardrobe', 'Thử tủ đồ mẫu miễn phí')}</small>
-                        <b>{t('Two looks · buy one top', 'Hai bộ · mua một áo')}</b>
-                        <span>
-                          {money(byId.t1.price)} ·{' '}
-                          {room === 2
-                            ? t('Top + jeans · 2 credits', 'Áo + jean · 2 lượt')
-                            : room === 1
-                              ? t('Top only · 1 credit', 'Chỉ áo · 1 lượt')
-                              : room === 0
-                                ? t('No photo needed', 'Không cần ảnh')
-                                : t('Full preview · 3 credits', 'Cả bộ · 3 lượt')}
-                          {room > 0 && room < 3 && (
-                            <span className="previewTotal">
-                              {t('All three pieces need 3 credits', 'Cả ba món cần 3 lượt')}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      className="studioTeaser"
-                      aria-label={t('Open outfit studio', 'Mở phòng phối đồ')}
-                      onClick={() => open('studio')}
-                    >
-                      <span className="duo">
-                        <img src="/img/story.webp" alt="" />
-                        <img src="/img/evening.webp" alt="" />
-                      </span>
-                      <span>
-                        <small>{t('Outfit studio', 'Phòng phối đồ')}</small>
-                        <b>
-                          {t('Office to dinner · one change', 'Công sở đến hẹn tối · đổi một món')}
-                        </b>
-                      </span>
-                    </button>
-                  )}
-                </div>
+                {!searching && (
+                  <ShopIntro
+                    t={t}
+                    mode={trial.mode}
+                    saved={favoriteOnly}
+                    sample={
+                      !kept.length ||
+                      (kept.length === 2 &&
+                        kept.every((x) => x.sample) &&
+                        kept.some((x) => x.kind === 'jeans') &&
+                        kept.some((x) => x.kind === 'cardigan'))
+                    }
+                    start={() => {
+                      showSample(true)
+                      open('wardrobe/t1')
+                    }}
+                    studio={() => open('studio')}
+                  />
+                )}
+                {searching && <h1 className="searchTitle">{t('Search', 'Tìm kiếm')}</h1>}
                 {searching && (
                   <div className="storeSearch">
                     <Search />
@@ -631,7 +588,10 @@ export default function Storefront({
                       ref={searchBox}
                       type="search"
                       value={query}
-                      placeholder={t('Search by item, color or label', 'Tìm sản phẩm, màu hoặc hãng')}
+                      placeholder={t(
+                        'Search by item, color or label',
+                        'Tìm sản phẩm, màu hoặc hãng',
+                      )}
                       aria-label={t('Search products', 'Tìm sản phẩm')}
                       onChange={(e) => search(e.target.value)}
                     />
@@ -666,11 +626,31 @@ export default function Storefront({
                   >
                     <SlidersHorizontal />
                     <span>{drawerTitle.filters}</span>
-                    {(occ || label || sort !== 'edit') && <i />}
+                    {refinements && <i />}
                   </button>
                 </div>
-                {(occ || label || favoriteOnly || sort !== 'edit') && (
-                  <div className="chips">
+                {(refinements || favoriteOnly) && (
+                  <div className="chips appliedFilters">
+                    {tones.map((tone) => (
+                      <button key={tone} className="chip" onClick={() => toggleColor(tone)}>
+                        <ColorLabel t={t} tone={tone} />
+                        <X aria-hidden="true" />
+                      </button>
+                    ))}
+                    {inStock && (
+                      <button className="chip" onClick={() => setInStock('')}>
+                        {t('Size', 'Cỡ')} {inStock}
+                        <X aria-hidden="true" />
+                      </button>
+                    )}
+                    {sort !== 'edit' && (
+                      <button className="chip" onClick={() => setSort('edit')}>
+                        {sort === 'low'
+                          ? t('Lowest price first', 'Giá tăng dần')
+                          : t('Highest price first', 'Giá giảm dần')}
+                        <X aria-hidden="true" />
+                      </button>
+                    )}
                     {occ && (
                       <button className="chip" onClick={() => setOcc('')}>
                         {t(...occasions[occ])}
@@ -713,8 +693,9 @@ export default function Storefront({
                             <img
                               src={x.thumb}
                               alt={name(x)}
-                              loading={i < 4 ? 'eager' : 'lazy'}
-                              fetchPriority={i < 2 ? 'high' : 'auto'}
+                              loading={i < 2 ? 'eager' : 'lazy'}
+                              decoding="async"
+                              fetchPriority="low"
                             />
                           </div>
                           <span className="skuInfo">
@@ -727,6 +708,8 @@ export default function Storefront({
                         {heart(x)}
                         <button
                           className="quickPair quickTry"
+                          onPointerEnter={warmTry}
+                          onFocus={warmTry}
                           aria-label={t('Try on · ', 'Thử ảnh · ') + name(x)}
                           onClick={() => {
                             quick.current = x.id
@@ -738,6 +721,8 @@ export default function Storefront({
                         </button>
                         <button
                           className="quickPair"
+                          onPointerEnter={warmWardrobe}
+                          onFocus={warmWardrobe}
                           aria-label={
                             t('Pair with my clothes · ', 'Phối với đồ của mình · ') + name(x)
                           }
@@ -795,7 +780,12 @@ export default function Storefront({
                           {tint(p, t)}
                         </span>
                       </div>
-                      <button className="primary wide singleTry" onClick={() => startTry([])}>
+                      <button
+                        className="primary wide singleTry"
+                        onPointerEnter={warmTry}
+                        onFocus={warmTry}
+                        onClick={() => startTry([])}
+                      >
                         <Camera />
                         {cache.current[p.id]?.file
                           ? t('View result', 'Xem kết quả')
@@ -803,13 +793,20 @@ export default function Storefront({
                             ? t('Retrieve result · 0 new credits', 'Lấy lại kết quả · 0 lượt mới')
                             : t('Try this item · 1 credit', 'Thử trên ảnh · 1 lượt')}
                       </button>
-                      <button className="pairCTA" onClick={() => open('wardrobe/' + id)}>
+                      <button
+                        className="pairCTA"
+                        onPointerEnter={warmWardrobe}
+                        onFocus={warmWardrobe}
+                        onClick={() => open('wardrobe/' + id)}
+                      >
                         <span className="lens">
                           <ScanLine />
                         </span>
                         <span>
                           <b>{t('Pair with my clothes', 'Phối với đồ của mình')}</b>
-                          <span>{t('Take or upload 1–2 photos', 'Chụp hoặc chọn ảnh 1–2 món')}</span>
+                          <span>
+                            {t('Take or upload 1–2 photos', 'Chụp hoặc chọn ảnh 1–2 món')}
+                          </span>
                         </span>
                         <Camera />
                       </button>
@@ -971,7 +968,7 @@ export default function Storefront({
           </main>
         )}
         {drawer && (
-          <Sheet key={drawer} close={close} title={drawerTitle[drawer]} t={t}>
+          <Sheet key={drawer} kind={drawer} close={close} title={drawerTitle[drawer]} t={t}>
             {drawer === 'menu' && (
               <div className="menulist">
                 <NavigationLinks {...{ t, current, activate }} menu />
@@ -988,6 +985,33 @@ export default function Storefront({
             {drawer === 'fit' && <Measurements {...{ t, body, update, close }} />}
             {drawer === 'filters' && (
               <>
+                <h3 id="filter-colors">{t('Color', 'Màu sắc')}</h3>
+                <div className="chips toneFilters" role="group" aria-labelledby="filter-colors">
+                  {Object.keys(colors).map((tone) => (
+                    <button
+                      key={tone}
+                      className="chip"
+                      data-color={tone}
+                      aria-pressed={tones.includes(tone)}
+                      onClick={() => toggleColor(tone)}
+                    >
+                      <ColorLabel t={t} tone={tone} />
+                    </button>
+                  ))}
+                </div>
+                <h3 id="filter-sizes">{t('Available in size', 'Cỡ còn hàng')}</h3>
+                <div className="chips stockFilters" role="group" aria-labelledby="filter-sizes">
+                  {sizes.map((value) => (
+                    <button
+                      key={value}
+                      className="chip"
+                      aria-pressed={inStock === value}
+                      onClick={() => setInStock(inStock === value ? '' : value)}
+                    >
+                      {value}
+                    </button>
+                  ))}
+                </div>
                 <h3>{t('Occasion', 'Dịp')}</h3>
                 <div className="chips">
                   {Object.entries(occasions).map(([k, v]) => (
@@ -1022,12 +1046,21 @@ export default function Storefront({
                     <option value="high">{t('Price high to low', 'Giá giảm dần')}</option>
                   </select>
                 </label>
-                <div className="flex">
+                <div className="foot flex filterActions">
                   <button className="secondary" onClick={reset}>
                     {t('Clear', 'Xóa lọc')}
                   </button>
-                  <button className="primary grow" onClick={close}>
-                    {t('View', 'Xem')} {products.length} {t('pieces', 'món')}
+                  <button className="primary grow" onClick={close} disabled={!products.length}>
+                    <span aria-live="polite" aria-atomic="true">
+                      {products.length
+                        ? t(
+                            'View ' +
+                              products.length +
+                              (products.length === 1 ? ' piece' : ' pieces'),
+                            'Xem ' + products.length + ' món',
+                          )
+                        : t('No matches', 'Không có món phù hợp')}
+                    </span>
                   </button>
                 </div>
               </>
@@ -1131,7 +1164,10 @@ export default function Storefront({
                                       'Only ' + units + ' left. Reduce the quantity.',
                                       'Chỉ còn ' + units + ' món. Hãy giảm số lượng.',
                                     )
-                                  : t('Sold out. Choose another size.', 'Đã hết hàng. Chọn cỡ khác.')}
+                                  : t(
+                                      'Sold out. Choose another size.',
+                                      'Đã hết hàng. Chọn cỡ khác.',
+                                    )}
                               </p>
                             ) : null}
                             {!!warnings.length && (
@@ -1141,7 +1177,8 @@ export default function Storefront({
                                 </b>
                                 {warnings.map((w) => (
                                   <p key={w.k}>
-                                    {t(...labels[w.k])} {w.value} cm · {x.size} {w.range.join('–')} cm
+                                    {t(...labels[w.k])} {w.value} cm · {x.size} {w.range.join('–')}{' '}
+                                    cm
                                   </p>
                                 ))}
                                 <label className="consent">

@@ -47,6 +47,7 @@ async function journey(lang, width) {
   }
   try {
     await p.goto(url, { waitUntil: 'networkidle', timeout: 38000 })
+    if (lang === 'vi') await p.locator('header .language').click()
     await p.locator('html[lang=' + lang + '] .itemGrid').waitFor()
     await shot('shop')
     const boxes = await p

@@ -33,7 +33,8 @@ import {
   ocIcon,
   money,
 } from './ui'
-import { Brand, Try, EraseNotice } from './forms'
+import { EraseNotice } from './try-feedback'
+import { Brand, Try } from './deferred'
 import { ReceiptRecovery } from './receipts'
 import { forgetReceipts } from '../lib/receipts.mjs'
 import { post } from '../lib/try.mjs'
@@ -163,7 +164,8 @@ export default function Home() {
       .then(setMode)
       .catch(() => setMode({ live: false, available: 0 }))
   useEffect(() => {
-    V(read('vi', navigator.language.toLowerCase().startsWith('vi')))
+    // Keep the first visit in English and restore an explicit language choice.
+    V(read('vi', false))
     // Old catalogue entries and stale browser storage should never break a new visit.
     const profile = read('profile', {})
     B(
@@ -268,7 +270,12 @@ export default function Home() {
     F(keep)
     S('a')
     close()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    })
   }
   function choose(k) {
     D({
@@ -375,7 +382,9 @@ export default function Home() {
   const extra = moneyTotal - cost(look.a, owned)
   const headings = {
     plan: t('Plan your day', 'Lịch của bạn'),
-    catalog: swap ? t('Swap a piece', 'Đổi món') : t('Pin pieces for Studio', 'Ghim món để phối đồ'),
+    catalog: swap
+      ? t('Swap a piece', 'Đổi món')
+      : t('Pin pieces for Studio', 'Ghim món để phối đồ'),
     chat: t('Ask Nếp', 'Hỏi Nếp'),
     profile: t('My fit', 'Số đo của tôi'),
     bag: t('Shopping list', 'Danh sách mua'),
@@ -418,7 +427,12 @@ export default function Home() {
   const mismatches = purchase.filter((id) => outsideChart(byId[id], body, size(id)).length > 0)
   const needsApproval = mismatches.length > 0 || budgetIssue
   const [override, confirmOverride] = useState('')
-  const guardKey = JSON.stringify([moneyTotal, q.budget, body, purchase.map((id) => [id, size(id)])])
+  const guardKey = JSON.stringify([
+    moneyTotal,
+    q.budget,
+    body,
+    purchase.map((id) => [id, size(id)]),
+  ])
   useEffect(() => confirmOverride(''), [modal, guardKey])
   const newLines = purchase.filter(
     (id) => !shopBag.cart.some((row) => row.sku === id && row.size === size(id)),
@@ -658,7 +672,9 @@ export default function Home() {
                     <span>
                       {queue
                         .slice(0, partial)
-                        .map((item) => (typeof item === 'string' ? name(item) : t(item.en, item.vi)))
+                        .map((item) =>
+                          typeof item === 'string' ? name(item) : t(item.en, item.vi),
+                        )
                         .join(' + ')}
                     </span>
                   </button>
@@ -710,7 +726,8 @@ export default function Home() {
             <footer>
               <EraseNotice t={t} state={deletion} retry={unlink} />
               <span>
-                Nếp · {t('Demo collection · Fictional labels', 'Bộ sưu tập thử nghiệm · Hãng hư cấu')}
+                Nếp ·{' '}
+                {t('Demo collection · Fictional labels', 'Bộ sưu tập thử nghiệm · Hãng hư cấu')}
               </span>
               <button className="link" onClick={() => M('brand')}>
                 {t('For labels', 'Cho thương hiệu')}
@@ -741,6 +758,7 @@ export default function Home() {
           t={t}
           big={['compare', 'catalog'].includes(modal)}
           panel={panel}
+          kind={modal}
         >
           {['plan', 'chat'].includes(modal) && (
             <Planner
@@ -816,7 +834,10 @@ export default function Home() {
                 <button
                   className="primary wide saveBoth"
                   onClick={() =>
-                    savePlans([snapshot, ...plans.filter((o) => savedKey(o) !== savedKey(snapshot))])
+                    savePlans([
+                      snapshot,
+                      ...plans.filter((o) => savedKey(o) !== savedKey(snapshot)),
+                    ])
                   }
                 >
                   <Bookmark />
@@ -1020,7 +1041,8 @@ export default function Home() {
                       )}
                       {mismatches.map((id) => (
                         <p key={id}>
-                          {name(id)} · {size(id)} {t('outside your measurements', 'không khớp số đo')}
+                          {name(id)} · {size(id)}{' '}
+                          {t('outside your measurements', 'không khớp số đo')}
                         </p>
                       ))}
                       <label className="consent">
@@ -1087,7 +1109,14 @@ export default function Home() {
                       </p>
                     )}
                     {!owned.includes(id) && (
-                      <Without t={t} q={q} look={look} id={id} cache={cache.current} apply={apply} />
+                      <Without
+                        t={t}
+                        q={q}
+                        look={look}
+                        id={id}
+                        cache={cache.current}
+                        apply={apply}
+                      />
                     )}
                     {!owned.includes(id) &&
                       !!size(id) &&

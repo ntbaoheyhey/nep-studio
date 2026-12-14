@@ -3,7 +3,8 @@ import { useState, useEffect, useRef } from 'react'
 import { readReceipts, forgetReceipts, validReceipts } from '../lib/receipts.mjs'
 import { runLayer, post, nextInput } from '../lib/try.mjs'
 import { Sheet } from './ui'
-import { errorText, Try } from './forms'
+import { errorText } from './try-feedback'
+import { Try } from './deferred'
 
 // Mounted once. A reload never sends a request or replays the unstarted suffix.
 export function ReceiptRecovery({ t, erase, reloadMode, mode }) {

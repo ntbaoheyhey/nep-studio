@@ -61,6 +61,7 @@ async function check(vi, retry) {
   }
   try {
     await p.goto(base, { waitUntil: 'networkidle', timeout: 34000 })
+    if (vi) await p.locator('header .language').click()
     await p.locator('.quickTry').first().click()
     await d.locator('.upload input[type=file]').first().setInputFiles('public/img/b1.jpg')
     await d.locator('.guidance img').waitFor()

@@ -52,6 +52,7 @@ async function shop(lang, width) {
   }
   try {
     await p.goto(base, { waitUntil: 'networkidle', timeout: 35000 })
+    if (lang === 'vi') await p.locator('header .language').click()
     await p.locator('html[lang=' + lang + '] .itemGrid').waitFor()
     let links = 0
     for (const item of catalog) {

@@ -37,9 +37,14 @@ async function run(available, lang, width) {
   const close = () => d.locator('.sheethead button').click()
   try {
     await p.goto(site, { waitUntil: 'networkidle', timeout: 34000 })
+    if (lang === 'vi') await p.locator('header .language').click()
     await p.locator('html[lang=' + lang + '] .itemGrid').waitFor()
     await snap('entry')
-    if (available === 2) assert.match(await p.locator('.sampleEntry').innerText(), /jeans? · 2/i)
+    if (available === 2) {
+      assert.match(await p.locator('.previewNote').innerText(), /jeans? · 2/i)
+      assert.match(await p.locator('.sampleActions').innerText(), /Free|Miễn phí/i)
+      assert.doesNotMatch(await p.locator('.sampleEntry').innerText(), /credits|lượt/i)
+    }
     await p.locator('.sampleEntry').click()
     await p.locator('.dayColumns').waitFor()
     assert.equal(await p.locator('.flatCombo img').count(), available === 2 ? 2 : 3)

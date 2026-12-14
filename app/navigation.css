@@ -1,11 +1,11 @@
 /* The spacer and fixed bar use the same dimensions, even before hydration. */
 :root {
-  --chrome-bg: #fffefa;
+  --chrome-bg: var(--surface);
   --brand-row: 72px;
   --links-row: 0px;
   --safe-top: env(safe-area-inset-top, 0px);
   --mast-height: calc(var(--safe-top) + var(--brand-row) + var(--links-row) + 1px);
-  --rail-height: 52px;
+  --rail-height: 62px;
   --gutter-width: min(1240px, 90vw);
   --rail-offset: var(--mast-height);
 }
@@ -29,8 +29,9 @@ html:has(.crumbs) {
   z-index: 50;
   inset: 0 0 auto;
   padding-top: var(--safe-top);
-  background: var(--chrome-bg);
-  border-bottom: 1px solid var(--rule);
+  background: var(--brand);
+  color: white;
+  border-color: transparent;
 }
 .siteHeader .bar,
 .store main,
@@ -48,8 +49,42 @@ main:has(> .studio) {
 .siteHeader .logo {
   justify-self: start;
   line-height: 1;
-  font-size: 2.65rem;
-  padding: 7px 7px 0 0;
+  font-size: 2.5rem;
+  padding: 0;
+  gap: 6px;
+  color: white;
+}
+.logo img {
+  width: 0.94em;
+  height: auto;
+  transition: transform 0.18s ease-out;
+}
+.logo:hover img {
+  transform: rotate(-16deg);
+}
+.siteHeader button:focus-visible {
+  outline-color: var(--yellow);
+}
+.siteHeader .tools button:hover {
+  background: rgb(255 255 255 / 16%);
+  color: white;
+}
+.siteHeader .language {
+  border-radius: 50%;
+  font-weight: 740;
+}
+.siteHeader .tools i {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.siteHeader .tools svg {
+  stroke-width: 2;
+}
+.siteHeader nav button svg {
+  color: var(--yellow);
+}
+.siteHeader nav button[aria-current] svg {
+  color: inherit;
 }
 .siteHeader .tools {
   justify-self: end;
@@ -62,51 +97,63 @@ main:has(> .studio) {
 }
 .siteHeader .tools [aria-pressed='true'] {
   background: var(--accent-soft);
-  color: var(--wine);
+  color: var(--action);
 }
 .siteHeader nav {
   display: flex;
-  gap: clamp(23px, 2.3vw, 42px);
+  --nav-pad: 14px;
+  gap: clamp(4px, 0.65vw, 14px);
   height: 100%;
   align-items: stretch;
   justify-content: center;
 }
 .siteHeader nav button {
   position: relative;
-  color: #554942;
-  font-size: 0.94rem;
-  font-weight: 550;
+  isolation: isolate;
+  padding-inline: var(--nav-pad);
+  font-size: 1rem;
+  font-weight: 675;
   white-space: nowrap;
   gap: 7px;
   min-height: 44px;
 }
 .siteHeader nav svg {
-  width: 17px;
-  height: 17px;
-}
-.siteHeader nav button:is([aria-current], :hover) {
-  color: var(--wine);
+  width: 18px;
+  height: 18px;
 }
 .siteHeader nav button::after {
   content: '';
   position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: var(--wine);
-  transform: scaleX(0);
-  transition: transform 0.15s ease;
+  z-index: -1;
+  inset: 50% 0 auto;
+  height: 40px;
+  border-radius: 40px;
+  transform: translateY(-50%);
+  transition: background 0.16s;
+}
+.siteHeader nav button:hover {
+  color: var(--yellow);
+}
+.siteHeader nav button[aria-current] {
+  color: var(--ink);
 }
 .siteHeader nav button[aria-current]::after {
-  transform: scaleX(1);
+  background: var(--yellow);
 }
 .siteHeader nav button:focus-visible {
+  outline: 2px solid white;
   outline-offset: -2px;
+}
+.siteHeader nav button[aria-current]:focus-visible {
+  outline-color: white;
+  outline-offset: -2px;
+  border-radius: 18px;
 }
 .siteHeader .navShort {
   display: none;
 }
 .menulist [aria-current] {
-  color: var(--wine);
+  color: var(--action);
   font-weight: 700;
 }
 .menulist button {
@@ -123,6 +170,9 @@ main:has(> .studio) {
   height: var(--rail-height);
   border-bottom: 1px solid var(--rule);
 }
+.store .catalogueBar {
+  border-bottom-color: transparent;
+}
 .store .catalogueBar::before,
 .store .crumbs::before {
   content: '';
@@ -134,14 +184,13 @@ main:has(> .studio) {
   box-shadow: 0 0 0 100vmax var(--chrome-bg);
   clip-path: inset(0 -100vmax);
 }
-.store .catTabs,
 .store .catTabs button,
 .store .filterNav {
-  height: 100%;
+  height: 44px;
   min-height: 44px;
 }
 .store .catTabs button {
-  font-weight: 585;
+  font-weight: 660;
 }
 .store .filterNav {
   min-width: 44px;
@@ -209,7 +258,7 @@ main:has(> .studio) {
 .navShade {
   position: fixed;
   inset: var(--mast-height) 0 0;
-  background: rgb(43 29 27 / 32%);
+  background: rgb(12 22 64 / 42%);
   backdrop-filter: blur(4px);
   z-index: 35;
 }
@@ -276,7 +325,8 @@ html:has(.navDialog[open]) {
 }
 @media (max-width: 1050px) {
   .siteHeader nav {
-    gap: 18px;
+    --nav-pad: 8px;
+    gap: 5px;
   }
   .siteHeader nav button {
     font-size: 0.9rem;
@@ -291,7 +341,8 @@ html:has(.navDialog[open]) {
 }
 @media (max-width: 900px) {
   .siteHeader nav {
-    gap: 14px;
+    --nav-pad: 5px;
+    gap: 3px;
   }
   .siteHeader nav svg {
     display: none;
@@ -307,7 +358,7 @@ html:has(.navDialog[open]) {
   :root {
     --brand-row: 56px;
     --links-row: 44px;
-    --rail-height: 46px;
+    --rail-height: 56px;
     --gutter-width: min(92vw, 590px);
   }
   .siteHeader .bar {
@@ -315,17 +366,22 @@ html:has(.navDialog[open]) {
     grid-template-rows: var(--brand-row) var(--links-row);
     column-gap: 0;
   }
+  .siteHeader nav button::after {
+    height: 33px;
+  }
   .siteHeader .logo {
-    font-size: 2.25rem;
+    font-size: 2.05rem;
+    gap: 4px;
   }
   .siteHeader .tools {
     grid-area: 1 / 2;
     gap: 5px;
   }
   .siteHeader nav {
+    --nav-pad: clamp(5px, 1.8vw, 12px);
     grid-area: 2 / 1 / 3 / -1;
     justify-content: space-between;
-    gap: 8px;
+    gap: 2px;
   }
   .siteHeader nav button {
     font-size: 0.9rem;
@@ -341,9 +397,6 @@ html:has(.navDialog[open]) {
   }
   .store .crumbs {
     margin-top: 0;
-  }
-  .store .shopTitle {
-    padding-top: 22px;
   }
   .navDialog,
   .navDialog.big {
@@ -377,8 +430,15 @@ html:has(.navDialog[open]) {
   .siteHeader .tools {
     gap: 0;
   }
+  .siteHeader .logo img,
+  .siteHeader nav [data-section='chat'] svg {
+    display: none;
+  }
+  .siteHeader nav {
+    --nav-pad: 4px;
+  }
   .siteHeader .logo {
-    font-size: 2.08rem;
+    font-size: 2rem;
   }
   .siteHeader nav button {
     font-size: 0.84rem;
@@ -423,7 +483,7 @@ html:has(.navDialog[open]) {
     --links-row: 0px;
   }
   .siteHeader .bar {
-    width: 96vw;
+    width: 97vw;
     grid-template-rows: var(--brand-row);
     grid-template-columns: max-content 1fr max-content;
     gap: 8px;
@@ -432,10 +492,16 @@ html:has(.navDialog[open]) {
     grid-area: auto;
     gap: 0;
   }
+  .siteHeader .logo img {
+    display: none;
+  }
+  .siteHeader nav {
+    --nav-pad: 3px;
+  }
   .siteHeader nav {
     grid-area: auto;
     justify-content: space-evenly;
-    gap: 6px;
+    gap: 2px;
   }
   .siteHeader nav button {
     font-size: 0.82rem;
@@ -446,26 +512,11 @@ html:has(.navDialog[open]) {
 }
 /* Keep store actions distinct from the Studio plan at every width. */
 .studioDrawers {
-  --tile: #f4f2ee;
-  --hair: #dcd5cd;
-  --dim: #665c55;
+  --hair: var(--rule);
+  --dim: var(--muted);
 }
 .store .singleTry {
   margin-top: 18px;
-}
-.store .quickTry {
-  left: 10px;
-  right: auto;
-}
-.store .quickPair {
-  border: 1px solid #e2dbd3;
-  min-height: 44px;
-  background: rgb(255 254 250 / 96%);
-  font-size: 0.875rem;
-}
-.store .quickPair:hover {
-  background: var(--wine);
-  color: white;
 }
 .planTools {
   display: flex;
@@ -477,7 +528,7 @@ html:has(.navDialog[open]) {
 }
 .planTools button {
   gap: 6px;
-  color: var(--wine);
+  color: var(--action);
   font-size: 0.875rem;
 }
 .savedPiece {
@@ -506,7 +557,7 @@ html:has(.navDialog[open]) {
 .eraseNotice {
   display: grid;
   gap: 8px;
-  background: #f3efe8;
+  background: var(--ice);
   color: var(--ink);
   padding: 14px;
   border-radius: 12px;
@@ -527,37 +578,9 @@ html:has(.navDialog[open]) {
 .previewChoice button {
   background: var(--chrome-bg);
 }
-@media (max-width: 780px) {
-  .store .quickPair {
-    background: var(--chrome-bg);
-    padding: 0 9px;
-    border-radius: 16px;
-    gap: 4px;
-    min-width: 55px;
-  }
-  .store .quickTry {
-    left: 5px;
-    right: auto;
-  }
-  .store .quickPair span {
-    font-size: 0.82rem;
-  }
-}
-@media (max-width: 424px) {
-  .store .quickPair svg {
-    display: none;
-  }
-  .store .quickPair {
-    padding: 0 7px;
-    min-width: 58px;
-  }
-}
 @media (max-width: 360px) {
   .planTools svg {
     display: none;
-  }
-  .store .quickPair {
-    padding: 0 4px;
   }
 }
 .demoWardrobe {
@@ -566,7 +589,7 @@ html:has(.navDialog[open]) {
   margin: 3px 0 14px;
   display: flex;
   align-items: center;
-  color: var(--wine);
+  color: var(--action);
   width: 100%;
   gap: 12px;
 }
@@ -599,10 +622,10 @@ html:has(.navDialog[open]) {
   gap: 6px;
 }
 .dayTitle strong {
-  font: 540 1.38rem/1.1 var(--serif);
+  font: 880 1.38rem/1.15 var(--display);
 }
 .dayTitle span {
-  color: var(--wine);
+  color: var(--action);
   font-weight: 650;
 }
 .dayColumns {
@@ -628,9 +651,9 @@ html:has(.navDialog[open]) {
   line-height: 1.2;
 }
 .dayButton[aria-pressed='true'] {
-  border-color: var(--wine);
-  color: var(--wine);
-  background: #f9efee;
+  border-color: var(--action);
+  color: var(--action);
+  background: var(--accent-soft);
 }
 .dayButton span {
   display: flex;
@@ -643,9 +666,7 @@ html:has(.navDialog[open]) {
   min-width: 0;
   max-height: 94px;
   object-fit: contain;
-  mix-blend-mode: multiply;
-}
-.dayButton .dayResult {
+  /* Keep original wardrobe colors even on a selected state. */
   mix-blend-mode: normal;
 }
 .store .wardrobeDay p {
@@ -682,7 +703,7 @@ html:has(.navDialog[open]) {
 }
 .purchaseGuard,
 .stepReview {
-  background: #f8efea;
+  background: var(--peach);
   padding: 14px 16px;
   border-radius: 14px;
   color: var(--ink);
@@ -708,41 +729,6 @@ html:has(.navDialog[open]) {
 }
 .reviewEach {
   margin: 8px 0 3px;
-}
-@media (max-width: 780px) {
-  .store .shopTitle {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding-bottom: 6px;
-  }
-  .store .studioTeaser {
-    display: flex;
-    justify-content: flex-start;
-    gap: 14px;
-    min-width: 0;
-    width: 100%;
-    border-radius: 12px;
-    padding: 7px 12px;
-    background: var(--accent-soft);
-  }
-  .store .studioTeaser > span:nth-child(2) {
-    display: grid;
-    gap: 1px;
-    text-align: left;
-  }
-  .store .studioTeaser small {
-    font-size: 0.74rem;
-  }
-  .store .studioTeaser b {
-    font-size: 1.06rem;
-    margin: 0;
-    line-height: 1.12;
-  }
-  .store .studioTeaser .duo img {
-    height: 39px;
-    width: 28px;
-  }
 }
 .stockNote,
 .bagCheck p {
@@ -807,8 +793,8 @@ html:has(.navDialog[open]) {
   font-size: 0.9rem;
   margin-top: 5px;
   padding-top: 5px;
-  border-top: 1px solid #d4bfc0;
-  color: var(--wine);
+  border-top: 1px solid var(--rule);
+  color: var(--action);
 }
 .savedPlan {
   padding: 15px;
@@ -837,7 +823,7 @@ html:has(.navDialog[open]) {
 .judgeAccess summary {
   min-height: 44px;
   padding-block: 12px;
-  color: var(--wine);
+  color: var(--action);
   cursor: pointer;
   font-weight: 600;
 }
@@ -872,17 +858,17 @@ html:has(.navDialog[open]) {
 }
 .dressRules input[type='checkbox'] {
   align-self: center;
-  accent-color: var(--wine);
+  accent-color: var(--action);
   margin: 0;
 }
 .dressRules .consent:has(:checked),
 .dayConflict {
-  background: #f9efee;
-  color: var(--wine);
+  background: var(--accent-soft);
+  color: var(--action);
 }
 .wardrobeDay .warning {
   padding: 12px;
-  color: var(--wine);
+  color: var(--action);
   background: #fbefed;
   border-radius: 10px;
   margin-top: 8px;
@@ -922,64 +908,11 @@ html:has(.navDialog[open]) {
   border-radius: 12px;
 }
 
-.store .sampleEntry {
-  background: var(--accent-soft);
-  padding: 12px 18px;
-  border-radius: 14px;
-  gap: 12px;
-}
-.store .sampleEntry .duo img {
-  background: #f9f7f4;
-  object-fit: contain;
-}
-.store .sampleEntry .duo img:last-child {
-  transform: rotate(9deg);
-}
-.store .sampleEntry > span:nth-child(2) > span {
-  display: block;
-  margin-top: 4px;
-  color: #634c48;
-  font-size: 0.85rem;
-  line-height: 1.25;
-  font-weight: 500;
-}
 .dressOverride {
   margin-block: 14px;
   padding: 10px;
   background: var(--accent-soft);
   border-radius: 10px;
-}
-@media (max-width: 780px) {
-  .store .sampleEntry {
-    padding: 10px;
-    gap: 10px;
-  }
-  .store .sampleEntry small {
-    letter-spacing: 0.08em;
-  }
-  .store .sampleEntry > span:nth-child(2) > span {
-    margin-top: 1px;
-    font-size: 0.81rem;
-  }
-  .store .sampleEntry .duo img {
-    width: 31px;
-    height: 47px;
-  }
-}
-@media (max-width: 380px) {
-  .store .sampleEntry .duo img:nth-child(2) {
-    display: none;
-  }
-  .store .sampleEntry small {
-    font-size: 0.69rem;
-  }
-}
-
-.previewTotal {
-  display: block;
-  font-size: 0.8rem;
-  color: var(--dim);
-  margin-top: 2px;
 }
 .tryShopOnly {
   margin-block: 6px;
@@ -994,12 +927,12 @@ html:has(.navDialog[open]) {
   color: var(--ink);
 }
 .pairTotals strong {
-  font: 560 1.44rem/1.2 var(--serif);
+  font: 870 1.44rem/1.2 var(--display);
 }
 .pairTotals span {
   font-size: 0.875rem;
   font-weight: 550;
-  color: var(--wine);
+  color: var(--action);
 }
 .studioQuick {
   width: 100%;
@@ -1012,7 +945,7 @@ html:has(.navDialog[open]) {
   padding: 12px 16px;
   border-radius: 12px;
   background: var(--accent-soft);
-  color: var(--wine);
+  color: var(--action);
 }
 .studioQuick span {
   font-size: 0.89rem;

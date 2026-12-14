@@ -182,6 +182,7 @@ async function exercise(width, height, lang) {
   }
   try {
     await p.goto(base, { waitUntil: 'networkidle', timeout: 35000 })
+    if (lang === 'vi') await p.locator('header .language').click()
     await p.locator('html[lang=' + lang + '] .itemGrid').waitFor()
     await p.evaluate(() => document.fonts.ready)
     assert.equal(await p.locator(buttons + ':visible').count(), width <= 780 ? 4 : 5)

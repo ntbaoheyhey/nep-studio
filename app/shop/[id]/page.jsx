@@ -14,6 +14,7 @@ export default async function Product({ params, searchParams }) {
     <main className="shop" lang={vi ? 'vi' : 'en'}>
       <div className="labelHead">
         <a className="logo" href="/">
+          <img src="/favicon.svg" alt="" width="40" height="40" />
           Nếp
         </a>
         <span>{t('Demo store', 'Cửa hàng mẫu')}</span>

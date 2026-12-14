@@ -64,6 +64,7 @@ async function check(vi, width) {
   const nav = (k) => p.locator('nav [data-section=' + k + ']').click()
   try {
     await p.goto(site + '#studio', { waitUntil: 'networkidle', timeout: 35000 })
+    if (vi) await p.locator('header .language').click()
     await p.locator('.call button.primary').click()
     const upload = d.locator('.upload input[aria-label="' + l('Choose photo', 'Chọn ảnh') + '"]')
     await d.locator('.judgeAccess summary').click()

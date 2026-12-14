@@ -1,0 +1,281 @@
+/* Consistent surfaces across the store, Studio, wardrobe and dialogs. */
+::selection {
+  background: var(--yellow);
+  color: var(--ink);
+}
+:focus-visible {
+  outline-color: var(--action);
+}
+.sheethead {
+  background: var(--ice);
+  border-bottom-color: transparent;
+}
+.sheethead h2 {
+  color: var(--ink);
+  line-height: 1.16;
+  margin: 0;
+}
+.sheethead .ico {
+  background: white;
+  color: var(--ink);
+}
+.sheethead .ico:hover {
+  background: var(--brand);
+  color: white;
+}
+:is([data-sheet='catalog'], [data-sheet='menu'], [data-sheet='filters']) .sheethead {
+  background: var(--yellow);
+}
+:is([data-sheet='chat'], [data-sheet='saved'], [data-sheet='stars']) .sheethead {
+  background: var(--pink);
+}
+:is([data-sheet='cart'], [data-sheet='bag']) .sheethead {
+  background: var(--mint);
+}
+:is([data-sheet='render'], [data-sheet='try']) .sheethead {
+  background: var(--lemon);
+}
+.bubble {
+  background: var(--ice);
+  border-bottom-left-radius: 3px;
+}
+.content .mine {
+  border-bottom-right-radius: 3px;
+}
+.chip[aria-pressed='true'],
+.own[aria-pressed='true'] {
+  background: var(--lemon);
+  color: var(--ink);
+  border-color: var(--action);
+  box-shadow: inset 0 0 0 1px var(--action);
+}
+.sheethead,
+.segments button,
+.link,
+.chip {
+  font-weight: 650;
+}
+.switch [aria-pressed='true'],
+.segments [aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+  font-weight: 700;
+}
+[id='store-sizes'] button[aria-pressed='true'] {
+  background: var(--action);
+  color: white;
+}
+.eyebrow small,
+.detailCopy > small {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--yellow);
+  font-weight: 770;
+  letter-spacing: 0.08em;
+}
+.planCost.bill {
+  border-color: transparent;
+  padding-block: 0;
+  overflow: hidden;
+  background: var(--ice);
+}
+.planCost.bill span {
+  padding-block: 15px;
+  border: 0;
+  font-weight: 590;
+}
+.planCost.bill span:nth-child(2) {
+  background: var(--blush);
+}
+.planCost.bill span:last-child {
+  background: var(--lemon);
+}
+.planCost.bill b {
+  font-weight: 730;
+}
+.planCost.bill:hover {
+  border-color: var(--action);
+}
+.editor .row .swap {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--action);
+}
+.editor .row .swap:hover {
+  background: var(--ice);
+}
+.editor .studioQuick,
+.wardrobeOffer {
+  background: var(--blush);
+}
+.studio .caption {
+  background: var(--yellow);
+  font-weight: 660;
+}
+.studio .favorite:not([aria-pressed='true']) {
+  color: var(--ink);
+}
+.detailFrame,
+.labelImage,
+.flatCombo,
+.anchorItem img {
+  background: var(--paper);
+}
+.detailFrame > img,
+.labelImage img {
+  mix-blend-mode: darken;
+}
+.detailPrice b,
+.labelVariant b,
+.dayTitle strong {
+  color: var(--action);
+  font-weight: 760;
+}
+.labelVariant span,
+.labelHead > span {
+  background: var(--lemon);
+  color: var(--ink);
+  padding: 6px 12px;
+  border-radius: 24px;
+}
+.capturePanel {
+  border-color: var(--brand);
+}
+.cameraExample::before {
+  background: var(--pink);
+}
+.cameraExample::after {
+  background: var(--yellow);
+}
+.demoWardrobe {
+  background: white;
+  border: 1px solid var(--rule);
+  padding: 9px 12px;
+  border-radius: 16px;
+  font-weight: 720;
+}
+.demoWardrobe:hover {
+  background: var(--lemon);
+}
+.dayButton[aria-pressed='true'] {
+  background: var(--lemon);
+  box-shadow: inset 0 0 0 1px var(--action);
+}
+.ownedCards article.paired {
+  background: var(--ice);
+}
+.ownedCards .slotCopy {
+  padding-inline: 8px;
+}
+.bagTotal {
+  background: var(--mint);
+  border: none;
+  padding-inline: 15px;
+  border-radius: 14px;
+}
+.bagTotal b {
+  color: var(--positive);
+}
+.content .warning,
+.bagCheck,
+.previewChoice,
+.purchaseGuard {
+  background: var(--lemon);
+  color: var(--ink);
+}
+.content .danger {
+  color: var(--alert);
+}
+.chips .chip:disabled,
+.sizeOptions button:disabled {
+  color: var(--muted);
+  opacity: 0.66;
+}
+
+/* Only isolated catalogue thumbnails use the colored paper background. */
+:is(.shopItem, .tile, .row):nth-child(4n + 1) {
+  --mat: var(--ice);
+}
+:is(.shopItem, .tile, .row):nth-child(4n + 2) {
+  --mat: var(--lemon);
+}
+:is(.shopItem, .tile, .row):nth-child(4n + 3) {
+  --mat: var(--blush);
+}
+:is(.shopItem, .tile, .row):nth-child(4n + 4) {
+  --mat: var(--mint);
+}
+.itemFrame,
+.tile .swatch,
+.row .swatch {
+  background: var(--mat, var(--tile));
+  isolation: isolate;
+}
+.photoFilters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.dayButton img[src^='/img/'],
+.flatCombo img[src^='/img/'],
+.itemFrame img,
+.tile .swatch img,
+.row .swatch img,
+.edits img {
+  mix-blend-mode: normal;
+  filter: url('#white-backdrop');
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.starItem, .favorite)[aria-pressed='true'] svg {
+    animation: heart-pop 0.24s ease-out;
+  }
+}
+@keyframes heart-pop {
+  45% {
+    transform: scale(1.2) rotate(-9deg);
+  }
+}
+@media (max-width: 780px) {
+  .planCost.bill span {
+    padding-block: 11px;
+  }
+}
+@media (max-width: 365px) {
+  .eyebrow small {
+    padding-inline: 9px;
+    letter-spacing: 0.025em;
+  }
+}
+
+@media (min-width: 781px) and (max-width: 1280px), (max-width: 560px) {
+  .edits button {
+    align-items: flex-start;
+    padding: 12px;
+    height: 132px;
+  }
+  .edits span {
+    max-width: 100%;
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    line-height: 1.12;
+  }
+  .edits img {
+    width: 62%;
+    height: 63%;
+    right: 4%;
+    bottom: 4%;
+  }
+}
+@media (max-width: 560px) {
+  .edits button:last-child {
+    grid-column: 1/-1;
+    align-items: center;
+    height: 88px;
+  }
+  .edits button:last-child img {
+    width: 32%;
+    height: 90%;
+  }
+}

@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect fill="#5e192a" width="64" height="64" rx="12"/><text x="10" y="50" font-family="serif" font-style="italic" font-size="54" fill="white">N</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g fill="#ffde59">
+    <circle cx="50" cy="50" r="34"/>
+    <circle cx="50" cy="18" r="18"/><circle cx="50" cy="82" r="18"/>
+    <circle cx="18" cy="50" r="18"/><circle cx="82" cy="50" r="18"/>
+    <circle cx="27" cy="27" r="18"/><circle cx="73" cy="73" r="18"/>
+    <circle cx="27" cy="73" r="18"/><circle cx="73" cy="27" r="18"/>
+  </g>
+  <g transform="rotate(-10 50 50)">
+    <g fill="white"><ellipse cx="38" cy="46" rx="12" ry="16"/><ellipse cx="62" cy="46" rx="12" ry="16"/></g>
+    <g fill="#11142a"><ellipse cx="42" cy="47" rx="6.8" ry="10"/><ellipse cx="66" cy="47" rx="6.8" ry="10"/></g>
+    <path d="M40 66 Q50 76 61 65" fill="none" stroke="#11142a" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+</svg>
