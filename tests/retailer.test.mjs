@@ -73,3 +73,44 @@ test('External Ed25519 attestation binds each order and layer to its actual assi
   x.orders[0].token = x.roster[1].token
   assert.throws(() => reconcile(x, verifier), /Unauthenticated/)
 })
+test('Precommitted margin guard rejects a changed design, late freeze and outliers, and withholds sparse verdicts', async () => {
+  const { marginCheck, protocolDigest } = await import('../scripts/margin-check.mjs')
+  const x = sample()
+  x.protocol = { fixedAt: 1, floorCents: -500, ceilingCents: 5000, effectCents: 1000 }
+  assert.throws(() => reconcile(x, null, protocolDigest(x)), /outside bounds/)
+  x.protocol.floorCents = -1000
+  const digest = protocolDigest(x)
+  const small = reconcile(x, null, digest)
+  assert.equal(small.design.intervalUSD, null)
+  assert.equal(small.commercialSignal, 'insufficient data')
+  assert.ok(small.design.requiredPerArm > 100)
+  const rows = Array.from({ length: 2 * small.design.requiredPerArm }, (_, i) => ({
+    arm: i % 2 ? 'rescue' : 'control',
+    enrolled: 2,
+    marginBeforeInferenceUSD: i % 2 ? 12 : 0,
+  }))
+  x.enrollment = rows.length
+  assert.throws(() => marginCheck(x, rows, digest), /mismatch/)
+  const frozen = protocolDigest(x)
+  assert.ok(marginCheck(x, rows, frozen).intervalUSD[0] > 0)
+  rows[1].marginBeforeInferenceUSD = 5000
+  assert.throws(() => marginCheck(x, rows, frozen), /outside/)
+  rows[1].marginBeforeInferenceUSD = 0
+  rows[1].enrolled = 1
+  assert.throws(() => marginCheck(x, rows, frozen), /freeze/)
+})
+test('A ledger cannot count retained success if a second-side pin or exclusion failed', () => {
+  for (const patch of [{ nextPins: ['o6'] }, { exclude: ['t1'] }]) {
+    const x = sample()
+    Object.assign(x.roster[0].plan, patch)
+    assert.equal(reconcile(x).results[x.roster[0].arm].validRetainedRate, 0)
+  }
+})
+test('Explicit null means unlimited spend and only an omitted or malformed budget invalidates the budget field', () => {
+  for (const budget of [null, undefined, 0, -1, 'unlimited', 2000000]) {
+    const x = sample()
+    x.roster[0].plan.budget = budget
+    const r = reconcile(x).results[x.roster[0].arm]
+    assert.equal(r.validRetainedRate, budget === null || budget === 2000000 ? 1 / r.n : 0)
+  }
+})

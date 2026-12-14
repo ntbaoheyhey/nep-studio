@@ -829,3 +829,148 @@ html:has(.navDialog[open]) {
 .savedPlan .secondary {
   background: var(--chrome-bg);
 }
+
+.suitability {
+  margin-block: 8px;
+}
+.suitability summary,
+.judgeAccess summary {
+  min-height: 44px;
+  padding-block: 12px;
+  color: var(--wine);
+  cursor: pointer;
+  font-weight: 600;
+}
+.judgeAccess {
+  margin: 6px 0 12px;
+  font-size: 0.9rem;
+}
+.dressRules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+  gap: 6px;
+  padding: 8px;
+  margin: 12px 0;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  min-width: 0;
+}
+.dressRules legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.dressRules .consent {
+  margin: 0;
+  padding: 6px;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.9rem;
+  min-height: 44px;
+  background: var(--paper);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.dressRules input[type='checkbox'] {
+  align-self: center;
+  accent-color: var(--wine);
+  margin: 0;
+}
+.dressRules .consent:has(:checked),
+.dayConflict {
+  background: #f9efee;
+  color: var(--wine);
+}
+.wardrobeDay .warning {
+  padding: 12px;
+  color: var(--wine);
+  background: #fbefed;
+  border-radius: 10px;
+  margin-top: 8px;
+}
+.store .wardrobeDay .warning p {
+  margin: 4px 0;
+  color: inherit;
+}
+.dayConflict {
+  font-size: 0.8rem;
+}
+
+.resumePreview img {
+  display: block;
+  object-fit: contain;
+  max-height: 48dvh;
+  margin: 14px auto;
+}
+.resumePreview .wide {
+  margin: 12px 0;
+}
+.resumePreview select {
+  width: 100%;
+}
+.receiptOptions {
+  margin: 12px 0;
+  border-block: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.receiptOptions .muted {
+  font-size: 0.9rem;
+  margin: 6px 0 0;
+}
+.refundAction {
+  background: var(--accent-soft);
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.store .sampleEntry {
+  background: var(--accent-soft);
+  padding: 12px 18px;
+  border-radius: 14px;
+  gap: 12px;
+}
+.store .sampleEntry .duo img {
+  background: #f9f7f4;
+  object-fit: contain;
+}
+.store .sampleEntry .duo img:last-child {
+  transform: rotate(9deg);
+}
+.store .sampleEntry > span:nth-child(2) > span {
+  display: block;
+  margin-top: 4px;
+  color: #634c48;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  font-weight: 500;
+}
+.dressOverride {
+  margin-block: 14px;
+  padding: 10px;
+  background: var(--accent-soft);
+  border-radius: 10px;
+}
+@media (max-width: 780px) {
+  .store .sampleEntry {
+    padding: 10px;
+    gap: 10px;
+  }
+  .store .sampleEntry small {
+    letter-spacing: 0.08em;
+  }
+  .store .sampleEntry > span:nth-child(2) > span {
+    margin-top: 1px;
+    font-size: 0.81rem;
+  }
+  .store .sampleEntry .duo img {
+    width: 31px;
+    height: 47px;
+  }
+}
+@media (max-width: 380px) {
+  .store .sampleEntry .duo img:nth-child(2) {
+    display: none;
+  }
+  .store .sampleEntry small {
+    font-size: 0.69rem;
+  }
+}

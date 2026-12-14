@@ -790,3 +790,264 @@ test('An exact evening SKU binds to the requested second look; negative category
     )
   }
 })
+test('Preserve second look pins across first-side swaps and first look pins across second-side swaps', async () => {
+  const { editPlan } = await import('../lib/engine.mjs')
+  for (const phrase of [
+    'Office to dinner, add the Evening blazer for dinner',
+    'Office then dinner, wear the black Evening blazer at dinner',
+    'Đi làm đến hẹn tối, thêm blazer đen cho hẹn tối',
+  ]) {
+    const q = parse(phrase)
+    assert.deepEqual(q.nextPins, ['o4'], phrase)
+    const changed = editPlan(q, { side: 'a', swap: 'top', pins: ['b2', 't2'], pick: 't2' })
+    assert.equal(changed.layer, 'off')
+    assert.deepEqual(changed.nextPins, ['o4'])
+    const first = plan(changed).options
+    assert.ok(first.length && first.every((o) => o.a.includes('t2') && !o.a[2] && o.b[2] === 'o4'))
+    const second = editPlan(changed, {
+      side: 'b',
+      swap: 'outer',
+      pins: ['b2', 't2', 'o1'],
+      pick: 'o1',
+    })
+    assert.deepEqual(second.pins, ['b2', 't2'])
+    assert.equal(second.layer, 'off')
+    assert.ok(plan(second).options.every((o) => o.a.includes('t2') && o.b[2] === 'o1'))
+    assert.ok(plan(second).options.length)
+  }
+})
+test('Colour modifiers in grouped prohibitions do not promote the forbidden item', () => {
+  for (const msg of [
+    'Dinner, no skirts or the blue Poplin shirt',
+    'Office to dinner, no skirts and the light blue Poplin shirt',
+    'Ăn tối, không váy hoặc sơ mi poplin màu xanh',
+  ]) {
+    const q = parse(msg)
+    assert.deepEqual(q.exclude, ['t2'])
+    assert.ok(!q.pins?.includes('t2'))
+    const choices = plan(q).options
+    assert.ok(choices.length && choices.every((o) => ![...o.a, ...o.b].includes('t2')))
+  }
+})
+test('Every catalogue SKU can be declined by either exact name, including coordinated prohibitions', () => {
+  for (const p of catalog) {
+    for (const msg of [
+      'Dinner, no ' + p.en,
+      'Office then dinner, no skirts or the sky-blue ' + p.en,
+      'Đi làm rồi ăn tối, không mặc chân váy hoặc ' + p.vi,
+      'Đi chơi, bỏ qua ' + p.vi,
+    ]) {
+      const q = parse(msg)
+      assert.ok(q.exclude?.includes(p.id), msg)
+      assert.ok(![...(q.pins || []), ...(q.nextPins || [])].includes(p.id), msg)
+      const options = plan(q).options
+      assert.ok(options.length, msg)
+      assert.ok(
+        options.every((r) => ![...r.a, ...r.b].includes(p.id)),
+        msg,
+      )
+    }
+  }
+})
+test('Consecutive instructions amend one category and preserve both occasions, budget and exclusions', async () => {
+  const { amendPlan } = await import('../lib/engine.mjs')
+  for (const [first, second, third] of [
+    [
+      'Office with Poplin shirt and Tailored trousers then dinner with the One shoulder top under 2m',
+      'Add Wrap blouse for dinner',
+      'No skirts or jackets',
+    ],
+    [
+      'Đi làm mặc sơ mi poplin và quần âu ống đứng rồi ăn tối mặc áo lệch vai dưới 2 triệu',
+      'Thêm áo đắp chéo cho hẹn tối',
+      'Không mặc chân váy hoặc áo khoác',
+    ],
+  ]) {
+    const q = parse(first)
+    assert.deepEqual(q.pins, ['t2', 'b4'])
+    assert.deepEqual(q.nextPins, ['t4'])
+    const m = amendPlan(q, parse(second, q))
+    assert.deepEqual(m.nextPins, ['t6'])
+    assert.equal(m.budget, 2000000)
+    const r = amendPlan(m, parse(third, m))
+    assert.deepEqual(r.pins, ['t2', 'b4'])
+    assert.equal(r.onlyPants, true)
+    assert.equal(r.layer, 'off')
+    assert.equal(r.nextLayer, 'off')
+    const options = plan(r).options
+    assert.ok(options.length)
+    assert.ok(options.every((x) => x.key === 'b4-t2|b4-t6'))
+    const single = amendPlan(r, parse('Weekend', r))
+    assert.equal(single.second, '')
+    assert.deepEqual(single.nextPins, [])
+  }
+})
+test('A named garment follows the requested occasion regardless of the order of the two dates', () => {
+  for (const msg of [
+    'Dinner with the One-shoulder top, office with Poplin shirt',
+    'Hẹn tối mặc áo lệch vai, đi làm mặc sơ mi poplin',
+  ]) {
+    const opts = plan(parse(msg)).options
+    assert.ok(opts.length && opts.every((x) => x.a[1] === 't4' && x.b[1] === 't2'))
+  }
+  assert.deepEqual(parse('Đi làm rồi ăn tối, không mặc chân váy hoặc áo sơ mi poplin').exclude, [
+    't2',
+  ])
+  assert.equal(parse('Celebration').first, 'event')
+  assert.equal(parse('Cuối tuần rồi dự tiệc').second, 'event')
+})
+test('Bound follow-ups cannot crash on a single date, including multiple garments and outerwear', async () => {
+  const { amendPlan } = await import('../lib/engine.mjs')
+  const context = { first: 'work', second: 'dinner' }
+  for (const message of [
+    'Add Poplin shirt for dinner and a jacket',
+    'Sơ mi poplin cho hẹn tối và áo khoác',
+  ]) {
+    const q = amendPlan(context, parse(message, context))
+    const opts = plan(q).options
+    assert.ok(opts.length, message)
+    assert.ok(
+      opts.every((x) => x.a.length === 2 && x.b[1] === 't2' && x.b.length === 3),
+      message,
+    )
+  }
+  const impossible = amendPlan(context, parse('Add Wrap blouse for dinner and a jacket', context))
+  assert.equal(plan(impossible).options.length, 0)
+  for (const msg of [
+    'Office to dinner, no jacket for work, add the Evening blazer for dinner',
+    'Đi làm rồi ăn tối, không áo khoác khi đi làm, thêm blazer đen cho hẹn tối',
+  ]) {
+    const q = parse(msg),
+      opts = plan(q).options
+    assert.ok(opts.length && opts.every((x) => !x.a[2] && x.b[2] === 'o4'), msg)
+  }
+})
+test('A confirmed failure can be retried once with a new authorization and one fresh identity', async () => {
+  const env = { DB: mockDB(), CLOTHSY_API_KEY: 'mock', PUBLIC_LAYERS: 1 }
+  const origin = 'https://demo.example',
+    ids = []
+  let uploads = 0
+  const call = (op, run, extra = {}, sid = 'b') =>
+    handle(
+      new Request(origin + '/api/' + op, {
+        method: op === 'mode' ? 'GET' : 'POST',
+        headers: {
+          origin,
+          cookie: 'nep_sid=' + sid.repeat(36),
+          'x-nep': '1',
+          'x-consent': 'adult-rights-review90',
+          'x-item': 'b1',
+          'x-chain': JSON.stringify({ run, index: 0, count: 1 }),
+          ...extra,
+        },
+        body: op === 'start' ? fs.readFileSync('public/img/b1.jpg') : null,
+      }),
+      env,
+      async (url, opts) => {
+        if (url.endsWith('/images')) return Response.json({ id: 'upload' + ++uploads })
+        if (url.endsWith('/tryons')) {
+          ids.push(opts.headers['Idempotency-Key'])
+          return Response.json({ id: 'job' + ids.length })
+        }
+        if (url.endsWith('/job1')) return Response.json({ status: 'failed' })
+        if (url.endsWith('/job2'))
+          return Response.json({ status: 'success', resultUrl: 'https://example.org/download' })
+        if (url.endsWith('/download'))
+          return new Response('fixture', { headers: { 'content-type': 'image/jpeg' } })
+        throw Error('unexpected request')
+      },
+    )
+  const a = crypto.randomUUID(),
+    b = crypto.randomUUID()
+  const first = await (await call('start', a)).json()
+  assert.equal((await (await call('mode', a)).json()).available, 0)
+  assert.equal((await call('start', b, { 'x-retry-refunded': first.key })).status, 409)
+  const { refundKey } = await (await call('poll', a)).json()
+  assert.equal(refundKey, first.key)
+  assert.equal((await (await call('mode', a)).json()).available, 1)
+  assert.equal((await call('start', b)).status, 422)
+  assert.equal((await call('start', b, { 'x-retry-refunded': refundKey }, 'c')).status, 409)
+  assert.equal((await call('start', a, { 'x-retry-refunded': refundKey })).status, 409)
+  assert.equal(ids.length, 1)
+  const auth = { 'x-retry-refunded': refundKey }
+  await Promise.all([call('start', b, auth), call('start', b, auth)])
+  assert.equal(new Set(ids).size, 2)
+  assert.equal(uploads, 2)
+  assert.equal(ids.length, 2)
+  assert.equal((await (await call('mode', a)).json()).available, 0)
+  assert.equal((await call('poll', a)).status, 422)
+  assert.equal((await call('poll', b, {}, 'c')).status, 404)
+  assert.equal(await (await call('poll', b)).text(), 'fixture')
+  assert.equal(ids.length, 2)
+  await call('erase', b)
+  assert.equal((await call('poll', b)).status, 404)
+})
+test('Reversing dates moves the matching pins and layer rules, preserving shared exclusions and price cap', async () => {
+  const { amendPlan, reversePlan } = await import('../lib/engine.mjs')
+  for (const [message, edit] of [
+    [
+      'Office then dinner, no jacket for work, Evening blazer for dinner, no skirts or Poplin shirt under 2m',
+      'Dinner then office',
+    ],
+    [
+      'Đi làm rồi hẹn tối, không áo khoác khi đi làm, blazer đen cho hẹn tối, không váy hoặc sơ mi poplin dưới 2 triệu',
+      'Hẹn tối rồi đi làm',
+    ],
+  ]) {
+    const first = parse(message)
+    for (const result of [reversePlan(first), amendPlan(first, parse(edit, first))]) {
+      assert.equal(result.first, 'dinner')
+      assert.equal(result.second, 'work')
+      assert.equal(result.budget, 2000000)
+      assert.deepEqual(result.pins, ['o4'])
+      assert.deepEqual(result.exclude, ['t2'])
+      const opts = plan(result).options
+      assert.ok(
+        opts.length &&
+          opts.every((x) => x.a[2] === 'o4' && !x.b[2] && x.spend <= 2000000 && !x.a.includes('t2')),
+      )
+    }
+  }
+})
+test('Opt-in receipts whitelist random positions, expire after 30 minutes, and never retain uploaded images or keys', async () => {
+  const { validReceipts, lifetime } = await import('../lib/receipts.mjs')
+  const now = 123456
+  const row = { run: crypto.randomUUID(), count: 4, index: 1, expires: now + lifetime }
+  assert.deepEqual(
+    validReceipts(
+      [{ ...row, jpeg: 'private', code: 'secret', key: 'upstream', product: 't1', consent: true }],
+      now,
+    ),
+    [row],
+  )
+  assert.deepEqual(
+    validReceipts(
+      [
+        null,
+        { ...row, index: 4 },
+        { ...row, run: 'garment-id' },
+        { ...row, count: 7 },
+        { ...row, expires: now + lifetime + 1 },
+      ],
+      now,
+    ),
+    [],
+  )
+  assert.deepEqual(validReceipts([row], now + lifetime), [])
+})
+
+test('Exclusions still work when a product precedes the category words', () => {
+  for (const text of ['Dinner, no Poplin shirt or skirts', 'Ăn tối, không sơ mi poplin hoặc váy']) {
+    const q = parse(text)
+    assert.equal(q.onlyPants, true)
+    assert.deepEqual(q.exclude, ['t2'])
+  }
+  for (const text of [
+    'Dinner, no Poplin shirt or jackets',
+    'Ăn tối, không sơ mi poplin hoặc áo khoác',
+  ]) {
+    const q = parse(text)
+    assert.equal(q.layer, 'off')
+    assert.deepEqual(q.exclude, ['t2'])
+  }
+})

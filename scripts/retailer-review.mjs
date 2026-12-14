@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createPublicKey, verify } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+import { marginCheck } from './margin-check.mjs'
 import { audit } from './pilot-audit.mjs'
 import { byId, catalog } from '../lib/catalog.mjs'
 function requireRow(ok, why) {
@@ -27,7 +28,7 @@ export function attributionBytes(data) {
   const { signature, ...snapshot } = data
   return Buffer.from(JSON.stringify(ordered(snapshot)))
 }
-export function reconcile(data, merchantPublicKey = null) {
+export function reconcile(data, merchantPublicKey = null, registeredDigest = null) {
   const {
     roster,
     seed,
@@ -159,9 +160,10 @@ export function reconcile(data, merchantPublicKey = null) {
   // Merchant pays a bundled fee. Only the vendor pays the included rendering cost.
   requireRow(billed <= data.includedLayers, 'Included layer cap exceeded')
   const vendorContributionUSD = (feeCents - data.serviceCents - billed * layerCents) / 100
-  const interval = results.ittMerchantBeforeFeeUSD.interval
+  const design = marginCheck(data, rows, registeredDigest)
+  const interval = design?.intervalUSD
   const commercialSignal =
-    !interval || !authenticated || data.synthetic === true
+    !interval || !authenticated || data.synthetic !== false
       ? 'insufficient data'
       : interval[0] > feeUSDPerEligible
         ? 'above cost'
@@ -178,6 +180,7 @@ export function reconcile(data, merchantPublicKey = null) {
     merchantDeltaNetOfFeeUSD: results.ittMerchantBeforeFeeUSD.delta - feeUSDPerEligible,
     vendorContributionUSD,
     commercialSignal,
+    design,
     results,
   }
 }
@@ -187,6 +190,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       reconcile(
         JSON.parse(readFileSync(process.argv[2], 'utf8')),
         process.argv[3] ? readFileSync(process.argv[3]) : null,
+        process.argv[4],
       ),
       null,
       2,

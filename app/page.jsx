@@ -34,6 +34,8 @@ import {
   money,
 } from './ui'
 import { Brand, Try, EraseNotice } from './forms'
+import { ReceiptRecovery } from './receipts'
+import { forgetReceipts } from '../lib/receipts.mjs'
 import { post } from '../lib/try.mjs'
 function read(k, d) {
   try {
@@ -197,11 +199,14 @@ export default function Home() {
         .filter(Boolean)
         .slice(0, 12),
     )
-    O(read('owned', []).filter((id) => typeof id === 'string' && !!byId[id]?.id))
+    const storedOwned = read('owned', []).filter((id) => typeof id === 'string' && !!byId[id]?.id)
+    O(storedOwned)
     sel(
       Object.fromEntries(
         Object.entries(read('selected', {})).filter(([id, size]) =>
-          byId[id]?.chart?.some((row) => row.label === size && row.units !== 0),
+          byId[id]?.chart?.some(
+            (row) => row.label === size && (row.units !== 0 || storedOwned.includes(id)),
+          ),
         ),
       ),
     )
@@ -219,6 +224,16 @@ export default function Home() {
   const name = (id) => t(byId[id].en, byId[id].vi)
   const toggleOwned = (id) => {
     let s = owned.includes(id) ? owned.filter((k) => k !== id) : [...owned, id]
+    if (
+      !s.includes(id) &&
+      selected[id] &&
+      byId[id].chart.some((r) => r.label === selected[id] && !r.units)
+    ) {
+      const next = { ...selected }
+      delete next[id]
+      sel(next)
+      store('selected', next)
+    }
     O(s)
     store('owned', s)
   }
@@ -296,6 +311,7 @@ export default function Home() {
     store('saved', next)
   }
   function erase() {
+    forgetReceipts()
     for (let r of Object.values(cache.current)) URL.revokeObjectURL(r.src)
     if (photo) URL.revokeObjectURL(photo.src)
     cache.current = {}
@@ -415,6 +431,7 @@ export default function Home() {
     ) : null
   return (
     <>
+      <ReceiptRecovery t={t} erase={erase} />
       <Storefront
         shopBag={shopBag}
         inStudio={inStudio}
@@ -702,34 +719,29 @@ export default function Home() {
               draft={draft}
               apply={apply}
               chat={modal === 'chat'}
-              back={() => catalogFor('')}
+              back={(filters) => {
+                D(filters)
+                catalogFor('')
+              }}
             />
           )}
           {modal === 'catalog' && (
             <Catalog
               t={t}
-              q={swap && side === 'b' ? { ...q, first: q.second, second: q.first } : q}
+              q={{ ...q, ...draft, owned }}
+              side={side}
               ids={ids}
               swap={swap}
-              setModal={M}
+              setModal={(name, filters) => {
+                D(filters)
+                sw('')
+                M(name)
+              }}
               owned={owned}
               toggleOwned={toggleOwned}
               apply={(f, o) => {
-                if (side === 'b' && swap) {
-                  apply(
-                    {
-                      ...f,
-                      first: f.second,
-                      second: f.first,
-                      pins: [],
-                      nextPins: f.pins,
-                      layer: 'auto',
-                      nextLayer: f.layer,
-                    },
-                    { ...o, a: o.b, b: o.a, first: o.second, second: o.first },
-                  )
-                  S('b')
-                } else apply(f, o)
+                apply(f, o)
+                if (side === 'b' && swap && o.b.length) S('b')
               }}
             />
           )}

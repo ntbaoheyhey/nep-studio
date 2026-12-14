@@ -41,3 +41,12 @@ test('Missing consent, live runs, enrollment and independent review cannot be ba
   }
   assert.throws(() => phoneTrial(sample(1), 2))
 })
+test('Single garment ratings have no previous layer, multiple garments require one', () => {
+  const rows = sample(1)
+  rows[0].planned = 1
+  assert.throws(() => phoneTrial(rows, 1))
+  rows[0].scores.previous = 'na'
+  assert.equal(phoneTrial(rows, 1).groups['cold-1'].ratings.previous.assessed, 0)
+  rows[0].planned = 2
+  assert.throws(() => phoneTrial(rows, 1))
+})

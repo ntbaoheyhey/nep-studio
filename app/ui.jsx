@@ -16,7 +16,7 @@ import {
   PartyPopper,
 } from 'lucide-react'
 import { catalog, byId, labels, occasions } from '../lib/catalog.mjs'
-import { advise, unique, plan, parse } from '../lib/engine.mjs'
+import { advise, unique, plan, parse, editPlan, amendPlan, reversePlan } from '../lib/engine.mjs'
 import { dims } from '../lib/validate.mjs'
 export const money = (n) => Number(n).toLocaleString('vi-VN') + ' ₫'
 export const ocIcon = {
@@ -375,26 +375,14 @@ export function Profile({
     </>
   )
 }
-export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }) {
+export function Catalog({ t, q, ids, apply, swap, side, setModal, owned, toggleOwned }) {
   const [pins, setPins] = useState(
     swap ? ids.filter((id) => byId[id].category !== swap) : q.pins || [],
   )
   const [tab, setTab] = useState(swap || 'top')
   const [pick, setPick] = useState(null)
   const [first, setFirst] = useState(q.first)
-  const next = {
-    ...q,
-    first,
-    second: first === q.second ? '' : q.second,
-    pins,
-    nextPins: [],
-    layer: pins.some((id) => id[0] === 'o')
-      ? 'on'
-      : swap === 'outer' && pick === 'remove'
-        ? 'off'
-        : 'auto',
-    nextLayer: 'auto',
-  }
+  const next = editPlan(q, { side, swap, pins, first, pick })
   const r = plan(next)
   return (
     <>
@@ -406,7 +394,7 @@ export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }
               'Ghim món cho bộ đầu. Nếp sẽ phối phần còn lại. Để dùng ảnh đồ riêng, chọn Phối trong Cửa hàng.',
             )}
           </p>
-          <Occasions t={t} value={first} set={setFirst} />
+          <Occasions t={t} value={first} set={setFirst} exclude={q.second} />
           <div className="panelTools">
             <div className="segments">
               {['top', 'bottom', 'outer'].map((k) => (
@@ -433,8 +421,8 @@ export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }
       ) : (
         <p>
           {t(
-            'Keep the other pieces and replace this one. The second look will adapt.',
-            'Giữ các món khác và đổi món này. Bộ tiếp theo sẽ được phối lại.',
+            'Swap this piece. The other occasion keeps its pins and layer rules.',
+            'Đổi món này. Dịp còn lại vẫn giữ các món ghim và điều kiện áo khoác.',
           )}
         </p>
       )}
@@ -493,7 +481,7 @@ export function Catalog({ t, q, ids, apply, swap, setModal, owned, toggleOwned }
         )}
         {r.error && <p role="status">{reason(t, r)}</p>}
         <div className="flex">
-          <button className="secondary" onClick={() => setModal('plan')}>
+          <button className="secondary" onClick={() => setModal('plan', swap && !pick ? q : next)}>
             {t('Edit plan', 'Sửa lịch')}
           </button>
           <button
@@ -567,35 +555,17 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
   const [skip, skipRepair] = useState(null)
   const [measuring, setMeasuring] = useState(false)
   const rescue = asked || skip === f ? null : recover(look, f, result)
-  const change = (o) => setF({ ...f, ...o })
+  const change = (o) =>
+    setF(
+      o.second === ''
+        ? { ...f, ...o, nextPins: [], nextLayer: 'auto', repeat: false }
+        : { ...f, ...o },
+    )
   const ask = (s) => {
     if (!s.trim()) return
-    let parsed = parse(s, asked ? {} : f),
-      next = { ...f, ...parsed }
-    if (parsed.exclude || parsed.pins || parsed.nextPins) {
-      next.exclude = [...new Set([...(f.exclude || []), ...(parsed.exclude || [])])].filter(
-        (id) => !parsed.pins?.includes(id) && !parsed.nextPins?.includes(id),
-      )
-      for (const key of ['pins', 'nextPins'])
-        next[key] = (next[key] || []).filter((id) => !next.exclude.includes(id))
-    }
-    if (parsed.nextLayer) {
-      if (parsed.layer === 'off')
-        next.pins = (next.pins || []).filter((id) => byId[id]?.category !== 'outer')
-      if (parsed.nextLayer === 'off')
-        next.nextPins = (next.nextPins || []).filter((id) => byId[id]?.category !== 'outer')
-    } else if (parsed.layer === 'off') {
-      next.nextLayer = 'off'
-      next.blazerOnly = false
-      for (const key of ['pins', 'nextPins'])
-        next[key] = (next[key] || []).filter((id) => byId[id]?.category !== 'outer')
-    }
-    if (!parsed.nextLayer && parsed.layer === 'on' && next.nextLayer === 'off')
-      next.nextLayer = 'auto'
-    if (parsed.first) {
-      setAsked(false)
-      next.repeat = false
-    }
+    const parsed = parse(s, asked && !f.pins?.length && !f.nextPins?.length ? {} : f)
+    const next = amendPlan(f, parsed)
+    if (parsed.first) setAsked(false)
     setF(next)
     setText('')
     const r = plan(next),
@@ -615,7 +585,14 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
               .join(' + ') +
             '. ' +
             (recommend.b.length
-              ? t('One change for ', 'Đổi một món cho ') + t(...occasions[next.second]) + '. '
+              ? t(...occasions[next.second]) +
+                ' · ' +
+                (next.repeat
+                  ? t('Wear it again', 'Mặc lại bộ này')
+                  : showIds(recommend.b)
+                      .map((id) => t(byId[id].en, byId[id].vi))
+                      .join(' + ')) +
+                '. '
               : '') +
             money(recommend.spend)
     const summary = [
@@ -707,9 +684,14 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         set={(k) => change({ second: f.second === k ? '' : k })}
       />
       {f.second && (
-        <button className="link" onClick={() => change({ second: '' })}>
-          {t('Just one occasion', 'Chỉ một dịp')}
-        </button>
+        <div className="chips">
+          <button className="link reversePlan" onClick={() => setF(reversePlan(f))}>
+            {t('Swap occasions', 'Đảo thứ tự')}
+          </button>
+          <button className="link" onClick={() => change({ second: '' })}>
+            {t('Just one occasion', 'Chỉ một dịp')}
+          </button>
+        </div>
       )}
       <label>
         {t('Budget for new pieces (₫)', 'Ngân sách mua mới (₫)')}
@@ -747,6 +729,8 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
           aria-pressed={f.layer === 'off' && f.nextLayer !== 'on'}
           onClick={() =>
             change({
+              pins: f.pins?.filter((id) => byId[id].category !== 'outer'),
+              nextPins: f.nextPins?.filter((id) => byId[id].category !== 'outer'),
               layer: f.layer === 'off' && f.nextLayer !== 'on' ? 'auto' : 'off',
               nextLayer: f.layer === 'off' && f.nextLayer !== 'on' ? 'auto' : 'off',
               blazerOnly: false,
@@ -825,7 +809,7 @@ export function Planner({ t, look, q, apply, chat = false, draft = {}, back }) {
         >
           {t('Clear filters & pins', 'Bỏ lọc và ghim')}
         </button>
-        <button className="link" onClick={back}>
+        <button className="link" onClick={() => back(f)}>
           {t('Pick a piece', 'Chọn một món')}
         </button>
       </div>

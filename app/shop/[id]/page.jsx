@@ -47,8 +47,8 @@ export default async function Product({ params, searchParams }) {
             </p>
             <p>
               {t(
-                'Fictional label storefront. This demo accepts no orders or payments.',
-                'Trang thử nghiệm của thương hiệu hư cấu. Không nhận đơn hoặc thanh toán.',
+                'Fictional label storefront. No stock is reserved. This demo accepts no orders or payments.',
+                'Trang thử nghiệm của thương hiệu hư cấu. Không giữ hàng, nhận đơn hoặc thanh toán.',
               )}
             </p>
             <a className="primary wide" href={fromShop ? '/#product/' + p.id : '/#studio'}>

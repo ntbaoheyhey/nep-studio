@@ -1,0 +1,214 @@
+'use client'
+import { useState, useEffect, useRef } from 'react'
+import { readReceipts, forgetReceipts, validReceipts } from '../lib/receipts.mjs'
+import { runLayer, post } from '../lib/try.mjs'
+import { Sheet } from './ui'
+import { errorText } from './forms'
+
+// Mounted once. A reload never sends a request or replays the unstarted suffix.
+export function ReceiptRecovery({ t, erase }) {
+  const [rows, setRows] = useState([])
+  const [at, choose] = useState(0)
+  const [working, loading] = useState(false)
+  const [issue, fail] = useState('')
+  const [accepted, approve] = useState(false)
+  const [image, show] = useState(null)
+  const controller = useRef(null)
+  const row = rows[at]
+  function reset() {
+    controller.current?.abort()
+    controller.current = null
+    fail('')
+    loading(false)
+    approve(false)
+    show(null)
+  }
+  function dismiss() {
+    reset()
+    setRows([])
+  }
+  useEffect(() => {
+    setRows(readReceipts())
+    return () => controller.current?.abort()
+  }, [])
+  useEffect(() => {
+    if (!image) return
+    return () => URL.revokeObjectURL(image.url)
+  }, [image])
+  useEffect(() => {
+    if (!row) return
+    function expire() {
+      const fresh = readReceipts()
+      if (fresh.length !== rows.length) {
+        reset()
+        choose(0)
+        setRows(fresh)
+      }
+    }
+    const timer = setTimeout(
+      expire,
+      Math.max(0, Math.min(...rows.map((x) => x.expires)) - Date.now()) + 20,
+    )
+    window.addEventListener('pageshow', expire)
+    document.addEventListener('visibilitychange', expire)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pageshow', expire)
+      document.removeEventListener('visibilitychange', expire)
+    }
+  }, [rows, row])
+  if (!row) return null
+  const replay = issue === 'BILLING_UNKNOWN'
+  async function retrieve() {
+    if (working || controller.current || (replay && !accepted)) return
+    if (!validReceipts([row]).length) {
+      reset()
+      choose(0)
+      setRows(readReceipts())
+      return
+    }
+    const abort = new AbortController()
+    controller.current = abort
+    loading(true)
+    approve(false)
+    fail('')
+    const { run, count, index } = row
+    const chain = { run, count, index }
+    try {
+      if (replay) {
+        const response = await post(
+          'reconcile',
+          null,
+          {
+            'x-chain': JSON.stringify(chain),
+            'x-replay': 'same-request',
+            'x-consent': 'adult-rights-review90',
+          },
+          abort.signal,
+        )
+        const data = await response.json()
+        if (!response.ok || !data.key) throw Error(data.code || 'BILLING_UNKNOWN')
+      }
+      const pollOnly = (path, body, headers, signal) => {
+        if (path !== 'poll' || body) throw Error('INVALID_JOB')
+        return post('poll', null, headers, signal)
+      }
+      const file = await runLayer(null, null, '', abort.signal, () => {}, pollOnly, undefined, null, {
+        job: chain,
+      })
+      abort.signal.throwIfAborted()
+      if (!validReceipts([row]).length) throw Error('EXPIRED')
+      show({ url: URL.createObjectURL(file), ext: file.type.split('/')[1] || 'jpg' })
+    } catch (err) {
+      if (!abort.signal.aborted) fail(err.message)
+    } finally {
+      if (controller.current === abort) {
+        controller.current = null
+        loading(false)
+      }
+    }
+  }
+  return (
+    <Sheet title={t('Recover a preview', 'Lấy lại ảnh thử')} close={dismiss} t={t}>
+      <section className="resumePreview">
+        <p>
+          {t(
+            'This tab kept a receipt for 30 minutes. Choose a step to retrieve its image. No portrait or remaining steps will be sent.',
+            'Thẻ này giữ mã nhận ảnh trong 30 phút. Chọn bước cần lấy lại. Nếp không gửi ảnh gốc hoặc chạy tiếp các bước còn lại.',
+          )}
+        </p>
+        <label>
+          {t('Saved step', 'Bước đã lưu')}
+          <select
+            value={at}
+            disabled={working}
+            onChange={(e) => {
+              reset()
+              choose(Number(e.target.value))
+            }}
+          >
+            {rows.map((x, n) => (
+              <option key={x.run + x.index} value={n}>
+                {t('Step ', 'Bước ')}
+                {x.index + 1}/{x.count} · {t('expires ', 'hết hạn ')}
+                {new Date(x.expires).toLocaleTimeString(t('en-GB', 'vi-VN'))}
+                {!n ? t(' · latest', ' · mới nhất') : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        {image ? (
+          <>
+            <img
+              className="portrait"
+              src={image.url}
+              alt={t('Recovered AI preview', 'Ảnh AI đã lấy lại')}
+            />
+            <a
+              className="primary wide"
+              href={image.url}
+              download={'nep-preview-' + (row.index + 1) + '.' + image.ext}
+            >
+              {t('Download recovered image', 'Tải ảnh đã lấy lại')}
+            </a>
+          </>
+        ) : (
+          <>
+            {issue && <p role="alert">{errorText(t, issue)}</p>}
+            {replay && (
+              <label className="consent">
+                <input
+                  type="checkbox"
+                  checked={accepted}
+                  onChange={(e) => approve(e.target.checked)}
+                />
+                {t(
+                  'I am the consenting adult. Retry the identical reserved request with the original uploads and 90-day review retention. The original credit can be used if that request never arrived.',
+                  'Tôi là người trưởng thành đã đồng ý thử ảnh. Gửi lại đúng yêu cầu đã giữ chỗ với ảnh đã tải và thời hạn kiểm tra 90 ngày. Có thể dùng lượt đã giữ nếu yêu cầu trước chưa tới nơi.',
+                )}
+              </label>
+            )}
+            <button
+              className="primary wide"
+              disabled={working || (replay && !accepted)}
+              onClick={retrieve}
+            >
+              {working
+                ? t('Checking…', 'Đang kiểm tra…')
+                : replay
+                  ? t('Retry reserved request', 'Gửi lại yêu cầu đã giữ')
+                  : t('Retrieve image · 0 new credits', 'Lấy lại ảnh · 0 lượt mới')}
+            </button>
+          </>
+        )}
+        <button
+          className="link wide"
+          onClick={() => {
+            forgetReceipts()
+            dismiss()
+          }}
+        >
+          {t('Forget receipts in this tab', 'Xóa mã nhận ảnh trong thẻ này')}
+        </button>
+        <details>
+          <summary>{t('Remove server links', 'Gỡ liên kết máy chủ')}</summary>
+          <p>
+            {t(
+              'Unlink all previews in every Nếp tab in this browser. Clothsy can retain uploads for 35 days and review copies for 90 days.',
+              'Gỡ mọi liên kết ảnh trong các thẻ Nếp của trình duyệt. Clothsy có thể giữ ảnh tải lên 35 ngày và bản kiểm tra 90 ngày.',
+            )}
+          </p>
+          <button
+            className="danger"
+            onClick={() => {
+              dismiss()
+              erase()
+            }}
+          >
+            {t('Unlink all previews', 'Gỡ tất cả liên kết ảnh')}
+          </button>
+        </details>
+      </section>
+    </Sheet>
+  )
+}

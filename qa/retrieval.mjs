@@ -50,10 +50,16 @@ try {
   const consent = d.locator('input[type=checkbox]')
   await open()
   await d.getByText(/Your session has 1/).waitFor()
-  await d.locator('input[aria-label="Choose photo"]').setInputFiles('public/img/b1.jpg')
+  const portrait = d.locator('input[aria-label="Choose photo"]')
+  assert.equal(await portrait.count(), 0)
+  assert.equal(await consent.count(), 0)
+  await d.locator('.previewChoice button').click()
+  await portrait.setInputFiles('public/img/b1.jpg')
   await d.getByText(/Change photo/).waitFor()
   await consent.check()
-  assert.equal(await d.getByRole('button', { name: /Try full outfit/ }).isDisabled(), true)
+  await hit('Show full queue')
+  assert.equal(await d.getByRole('button', { name: /Try full outfit/ }).count(), 0)
+  assert.equal(await consent.count(), 0)
   assert.equal(trace.length, 0)
   await hit('Close')
   sessionRemaining = 2
@@ -84,7 +90,8 @@ try {
   )
   await hit('Delete photo & results')
   assert.equal(await d.locator('.portrait').count(), 0)
-  assert.ok(!(await consent.isChecked()))
+  assert.equal(await consent.count(), 0)
+  assert.equal(await portrait.count(), 0)
   assert.deepEqual(errors, [])
   console.log(
     'PASS consent, session limit, interrupted top, zero-slot retrieval, download and deletion',

@@ -10,7 +10,7 @@ A shopper standing in front of a mirror can try one top, keep the trousers and t
 
 ## What it does
 
-Start in the shop and select a product. Photograph one or two things you already wear or try a free sample wardrobe. Pair a tank with jeans and a cardigan to plan a second occasion around one purchase. Uploaded items are styled locally in Pair. Only catalogue items enter Studio’s full occasion solver. Compare each with the store selection or combine both when the categories fit. You can preview the pairings locally before deciding to share a portrait. Only the store item counts toward the bag. The stylist and Studio remain available separately.
+Open the free sample wardrobe to see one top cover two occasions. Or start in the shop and select a product. Photograph one or two things you already wear or try a free sample wardrobe. Pair a tank with jeans and a cardigan to plan a second occasion around one purchase. Uploaded items are styled locally in Pair. Only catalogue items enter Studio’s full occasion solver. Compare each with the store selection or combine both when the categories fit. You can preview the pairings locally before deciding to share a portrait. Only the store item counts toward the bag. The stylist and Studio remain available separately.
 
 Start with a piece you own or an empty calendar. Tell the bilingual stylist about the day, weather, constraints and budget. Nếp builds from 18 items across three fictional labels and five occasions. The one-change rule keeps the same bottom. Change the top or add or remove a layer. Owned pieces cost zero in the shopping list and shared pieces count once. If a budget is too tight the planner gives the minimum gap.
 
@@ -32,7 +32,7 @@ An adult shopper can opt into live Clothsy AI rendering. The server uploads a me
 
 - **Technological implementation.** Independent enumeration verifies all 360 single-item deletions across 20 ordered occasion pairs. Stable job keys, queue timing, shared intermediate results and separate event allowances manage a scarce API.
 - **Design.** A single toggle changes the occasion, the shopping list counts unique purchases, and shoppers can inspect fit evidence before sharing a photograph.
-- **Potential impact.** Joint planning satisfied the exact change and budget rules in 1,272 of 1,600 constructed cases. A greedy baseline that first locks its cheapest outfit and then enforces the exact same change rule found 811. In 461 additional constructed cases the joint solution unlocked a feasible purchase. Among the 811 common cases, joint buying was cheaper in 39 and tied in 772. These are catalogue scenarios, with no observed shopper outcomes. The pilot has explicit cost and stop conditions.
+- **Potential impact.** Joint planning satisfied the exact change and budget rules in 1,272 of 1,600 constructed cases. A greedy baseline that first locks its cheapest outfit and then enforces the exact same change rule found 811. In 461 additional constructed cases the joint solution unlocked a feasible purchase. Among the 811 common cases, joint buying was cheaper in 39 and tied in 772. A stricter [availability check](availability-benchmark.json) tried three low-cost starting points from each end of the schedule. Joint planning found 561 solutions to its 640 hypothetical scenarios, versus 555 for that heuristic. The minimum prices tied on all 555 shared solutions. These comparisons show a way to find more feasible outfits. Shopper outcomes remain unmeasured.
 - **Quality of the idea.** A packing constraint doubles as a rendering optimization. Keeping a bottom in both looks means the second request chain can reuse it. We show the cost of limiting a change instead of assuming the convenient option is cheaper.
 
 ## Challenges and lessons
@@ -41,7 +41,7 @@ Choosing the cheapest first outfit can lock the shopper into a costly second one
 
 ## Development and testing disclosure
 
-The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. One observed live check reused a completed bottom, then returned the top in 24.078 seconds and the jacket in 23.116 seconds. The private images are excluded. This observation cannot establish cold latency or accuracy. The public video stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
+The application, catalogue, search and interface were created during the submission window. A separate local multi-garment test client informed the integration. Development used Codex and synthetic editorial assets. One observed live check reused a completed bottom, then returned the top in 24.078 seconds and the jacket in 23.116 seconds. The private images are excluded. With optional receipt recovery, a separate browser fixture retrieved the final step at zero remaining capacity after reload. This used the actual request handler with a simulated renderer. This observation cannot establish cold latency or accuracy. The walkthrough file stops before a private upload. General visual fidelity, commercial impact and real-device latency remain open.
 
 ## Test it
 

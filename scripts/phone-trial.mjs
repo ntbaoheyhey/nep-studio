@@ -37,8 +37,9 @@ export function phoneTrial(rows, enrolled) {
     )
     for (const k of scores)
       requireRow(
-        (k === 'previous' && r.planned === 1 && r.scores[k] === 'na') ||
-          ['pass', 'fail'].includes(r.scores[k]),
+        k === 'previous' && r.planned === 1
+          ? r.scores[k] === 'na'
+          : ['pass', 'fail'].includes(r.scores[k]),
       )
   }
   const summarize = (group) => {

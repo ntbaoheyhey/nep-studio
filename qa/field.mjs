@@ -39,16 +39,21 @@ async function run(available, lang, width) {
     await p.goto(site, { waitUntil: 'networkidle', timeout: 34000 })
     await p.locator('html[lang=' + lang + '] .itemGrid').waitFor()
     await snap('entry')
+    await p.locator('.sampleEntry').click()
+    await p.locator('.dayColumns').waitFor()
+    assert.equal(await p.locator('.flatCombo img').count(), 3)
+    await p.getByRole('button', { name: /Clear sample clothes|Bỏ đồ mẫu/ }).click()
+    await p.locator('nav [data-section=shop]').click()
+    await p.locator('.sampleEntry').waitFor()
     if (available === 0) {
       await p.locator('[data-sku=t1] .quickTry').click()
       const free = d.locator('.freePairRoute')
       await free.waitFor()
-      assert.ok(
-        await free.evaluate(
-          (x) =>
-            x.compareDocumentPosition(x.closest('dialog').querySelector('input[type=file]')) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
+      assert.equal(
+        await d
+          .locator('.guidance input, input[aria-label="Choose photo"], input[aria-label="Chọn ảnh"]')
+          .count(),
+        0,
       )
       await free.click()
       await p.locator('.demoWardrobe').waitFor()
@@ -104,7 +109,7 @@ async function run(available, lang, width) {
       width,
       'quota',
       available,
-      'free board after two scripted taps',
+      'one-tap sample verified, normal pairing after two scripted taps',
       ms,
       'ms, no API mutations',
       available === 2 ? 'and stale bag + stock checks' : '',

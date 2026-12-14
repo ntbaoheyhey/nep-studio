@@ -1,0 +1,98 @@
+{
+  "synthetic": true,
+  "unit": "Unordered occasion pair × body × owned list × unavailable label. No repeated budget cutoffs.",
+  "cases": 640,
+  "jointSolved": 561,
+  "cheapestEitherSide": {
+    "solved": 426,
+    "missed": 135,
+    "sameMinimum": 424,
+    "strictlyCheaperWithJoint": 2,
+    "maxGapVnd": 265000
+  },
+  "threeStartsEitherSide": {
+    "solved": 555,
+    "missed": 6,
+    "sameMinimum": 555,
+    "strictlyCheaperWithJoint": 0,
+    "maxGapVnd": 0
+  },
+  "stats": [
+    {
+      "unavailableLabel": null,
+      "cases": 160,
+      "jointSolved": 152,
+      "cheapestEitherSide": {
+        "solved": 104,
+        "missed": 48,
+        "sameMinimum": 103,
+        "strictlyCheaperWithJoint": 1,
+        "maxGapVnd": 175000
+      },
+      "threeStartsEitherSide": {
+        "solved": 149,
+        "missed": 3,
+        "sameMinimum": 149,
+        "strictlyCheaperWithJoint": 0,
+        "maxGapVnd": 0
+      }
+    },
+    {
+      "unavailableLabel": "Luma Row",
+      "cases": 160,
+      "jointSolved": 123,
+      "cheapestEitherSide": {
+        "solved": 75,
+        "missed": 48,
+        "sameMinimum": 75,
+        "strictlyCheaperWithJoint": 0,
+        "maxGapVnd": 0
+      },
+      "threeStartsEitherSide": {
+        "solved": 123,
+        "missed": 0,
+        "sameMinimum": 123,
+        "strictlyCheaperWithJoint": 0,
+        "maxGapVnd": 0
+      }
+    },
+    {
+      "unavailableLabel": "Vân Atelier",
+      "cases": 160,
+      "jointSolved": 134,
+      "cheapestEitherSide": {
+        "solved": 104,
+        "missed": 30,
+        "sameMinimum": 103,
+        "strictlyCheaperWithJoint": 1,
+        "maxGapVnd": 265000
+      },
+      "threeStartsEitherSide": {
+        "solved": 131,
+        "missed": 3,
+        "sameMinimum": 131,
+        "strictlyCheaperWithJoint": 0,
+        "maxGapVnd": 0
+      }
+    },
+    {
+      "unavailableLabel": "Mộc Form",
+      "cases": 160,
+      "jointSolved": 152,
+      "cheapestEitherSide": {
+        "solved": 143,
+        "missed": 9,
+        "sameMinimum": 143,
+        "strictlyCheaperWithJoint": 0,
+        "maxGapVnd": 0
+      },
+      "threeStartsEitherSide": {
+        "solved": 152,
+        "missed": 0,
+        "sameMinimum": 152,
+        "strictlyCheaperWithJoint": 0,
+        "maxGapVnd": 0
+      }
+    }
+  ]
+}

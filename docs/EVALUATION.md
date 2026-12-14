@@ -1,4 +1,6 @@
-# Release assessment • 13 December 2026
+# Earlier prototype assessment • 13 December 2026
+
+The scores below describe an earlier Studio build. The current website includes additional shopping, recovery and personal wardrobe flows. Use the [current acceptance evidence](FIELD.md) for present behavior.
 
 **The implementation cleared the prototype gate. Live human validation, award eligibility and real revenue have independent open gates.** The review panel here consists of fresh read-only Codex sessions. They received the saved briefs and, where indicated, browser screenshots and stated test results. They neither attended a live customer session nor represented the contest judges. No probabilities of winning have been estimated.
 

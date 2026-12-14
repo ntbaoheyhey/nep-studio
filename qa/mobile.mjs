@@ -107,7 +107,13 @@ try {
   await hit('Try on me')
   await shot('preflight')
   await audit()
-  assert.ok(await d.locator('button.primary').first().isDisabled())
+  if (await d.locator('.upload input[aria-label="Choose photo"]').count()) {
+    assert.ok(await d.locator('button.primary').first().isDisabled())
+  } else {
+    assert.equal(await d.locator('.consent input').count(), 0)
+    assert.ok(await d.getByRole('button', { name: 'Compare for free' }).isEnabled())
+    assert.equal(await d.getByRole('button', { name: /Try full outfit/ }).count(), 0)
+  }
   await shut()
   await p.reload({ waitUntil: 'networkidle', timeout: 30000 })
   await hit('Studio menu')

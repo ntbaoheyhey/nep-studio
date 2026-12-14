@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react'
 import { Camera, Check, Trash2, Download, Upload, LoaderCircle } from 'lucide-react'
 import { labels, occasions, byId } from '../lib/catalog.mjs'
 import { validProduct, dims, parseRange } from '../lib/validate.mjs'
+import { rememberStep } from '../lib/receipts.mjs'
 import { previewReport } from '../lib/choice.mjs'
 import { extras, makeQueue, stepId, progressOf, prefix } from '../lib/layers.mjs'
 import { outfitPlan } from '../lib/wardrobe.mjs'
@@ -157,6 +158,10 @@ export function Try({
   const [preparing, setPreparing] = useState(false)
   const stop = useRef(false)
   const [checkEach, toggleCheck] = useState(false)
+  const [keepReceipt, optIn] = useState(false)
+  const [storageFailed, warnStorage] = useState(false)
+  const [refund, allowRetry] = useState(null)
+  const [retryConfirmed, approveRetry] = useState(false)
   const [waitingForUser, waitForUser] = useState(false)
   const decision = useRef(null)
   function checkpoint() {
@@ -199,7 +204,12 @@ export function Try({
   const short = sessionFull || (!code && mode.available < limit)
   const room = Math.max(0, Math.min(mode.sessionRemaining ?? 6, code ? 6 : mode.available))
   const fallback = completed.length + room
+  const choosing = !busy && !recovering && limit > 0 && (short || !mode.live)
+  const accessAvailable = mode.live && (mode.sessionRemaining ?? 6) >= limit
+  const retry =
+    refund && refund.entry === prefix(queue, completed.length + 1) && !recovering && limit > 0
   const canRun =
+    (!retry || retryConfirmed) &&
     deletion !== 'pending' &&
     photo &&
     !busy &&
@@ -281,6 +291,7 @@ export function Try({
     setReview(null)
     error('')
     time(0)
+    approveRetry(false)
     let start = Date.now(),
       clock = setInterval(() => time(Math.floor((Date.now() - start) / 1000)), 1000)
     try {
@@ -324,6 +335,8 @@ export function Try({
           const index = queue.indexOf(item)
           const key = prefix(queue, index + 1)
           if (recovering && !pending.has(key)) throw Error('EXPIRED')
+          const position = chain ? { ...chain, index: index - completed.length } : null
+          if (position && keepReceipt && !rememberStep(position)) warnStorage(true)
           return trackedLayer(
             pending,
             key,
@@ -335,8 +348,15 @@ export function Try({
             plan ? { ...plan, step: index } : null,
             undefined,
             undefined,
-            chain ? { ...chain, index: index - completed.length } : null,
-          )
+            position,
+            retry && position?.index === 0 ? refund.token : null,
+          ).catch((e) => {
+            if (e.refundKey && !signal.aborted) {
+              allowRetry({ entry: key, token: e.refundKey })
+              setConsent(false)
+            }
+            throw e
+          })
         },
         { prepare: nextInput, shouldStop: () => stop.current, review: checkEach ? checkpoint : null },
       )
@@ -366,6 +386,8 @@ export function Try({
     try {
       const f = await resize(e.target.files?.[0], true)
       if (!active.current) return
+      allowRetry(null)
+      approveRetry(false)
       changePhoto({ file: f, src: URL.createObjectURL(f) })
       error('')
       setStep(null)
@@ -431,7 +453,15 @@ export function Try({
           </button>
         </div>
       )}
-      {err && (
+      {storageFailed && (
+        <p role="alert">
+          {t(
+            'Receipt storage unavailable. Keep this tab open.',
+            'Không lưu được mã nhận ảnh. Hãy giữ thẻ này mở.',
+          )}
+        </p>
+      )}
+      {err && !retry && (
         <p className="warning" role="alert">
           {err === 'DUPLICATE'
             ? t('This piece is already in your queue.', 'Món này đã có trong danh sách.')
@@ -513,12 +543,18 @@ export function Try({
                   limit +
                   ' credits. ' +
                   mode.available +
-                  ' public credits remain. Choose fewer pieces or enter a judge code.',
+                  ' public credits remain. ' +
+                  (room
+                    ? 'Select a smaller preview or compare for free.'
+                    : 'Compare for free without a photo.'),
                 'Bộ này cần ' +
                   limit +
                   ' lượt. Còn ' +
                   mode.available +
-                  ' lượt công khai. Hãy chọn ít món hơn hoặc nhập mã giám khảo.',
+                  ' lượt công khai. ' +
+                  (room
+                    ? 'Chọn ít món hơn hoặc so sánh miễn phí.'
+                    : 'So sánh miễn phí mà không cần ảnh.'),
               )}
             </p>
           ) : null}
@@ -561,14 +597,36 @@ export function Try({
           </button>
         )}
       {!busy && !recovering && !result && shopping && onFreePair && (!mode.live || short) && (
-        <button className="secondary wide freePairRoute" onClick={onFreePair}>
+        <button
+          className={(room === 0 && mode.live ? 'primary' : 'secondary') + ' wide freePairRoute'}
+          onClick={onFreePair}
+        >
           {t('Pair for free without a portrait', 'Phối miễn phí không cần ảnh toàn thân')}
         </button>
       )}
-      {!busy && !recovering && short && room === 0 && !shopping && (
-        <button className="secondary wide" onClick={() => open('compare')}>
+      {choosing && !shopping && (
+        <button
+          className={(room === 0 && mode.live ? 'primary' : 'secondary') + ' wide'}
+          onClick={() => open('compare')}
+        >
           {t('Compare for free', 'So sánh miễn phí')}
         </button>
+      )}
+      {!busy && !result && !recovering && accessAvailable && (
+        <details className="judgeAccess">
+          <summary>{t('Judge access', 'Lượt giám khảo')}</summary>
+          <input
+            aria-label={t('Judge code', 'Mã giám khảo')}
+            autoComplete="off"
+            placeholder={t('Access code', 'Mã truy cập')}
+            type="password"
+            value={code}
+            onChange={(e) => {
+              setConsent(false)
+              setCode(e.target.value.trim())
+            }}
+          />
+        </details>
       )}
       {partial && !busy && (
         <p className="previewChoice">
@@ -718,7 +776,7 @@ export function Try({
               : t('Save this step', 'Tải ảnh bước này')}
           </a>
         </section>
-      ) : (
+      ) : choosing && !photo ? null : (
         <>
           <div className="guidance">
             {photo ? (
@@ -802,7 +860,7 @@ export function Try({
           )
         })}
       </div>
-      {!busy && !shopping && !partial && (
+      {!busy && !shopping && !partial && !choosing && (
         <details className="accessories">
           <summary>{t('Add an accessory · Experimental', 'Thêm phụ kiện · Thử nghiệm')}</summary>
           <p>
@@ -834,14 +892,16 @@ export function Try({
           </label>
         </details>
       )}
-      <p className="muted">
-        {t(
-          'Photo and results stay in this tab until cleared or closed. Download any result to keep it. Clothsy uploads can remain for 35 days and review copies for 90 days. To request earlier removal, contact ',
-          'Ảnh và kết quả nằm trong thẻ này đến khi xóa hoặc đóng. Tải về nếu muốn lưu. Clothsy giữ ảnh tải lên tối đa 35 ngày và bản kiểm tra 90 ngày. Để xóa sớm, liên hệ ',
-        )}
-        <a href="mailto:support@fabricvton.com">support@fabricvton.com</a>.
-      </p>
-      {!result && !recovering && (
+      {(!choosing || photo) && (
+        <p className="muted">
+          {t(
+            'Photo and results stay in this tab until cleared or closed. Download any result to keep it. Clothsy uploads can remain for 35 days and review copies for 90 days. To request earlier removal, contact ',
+            'Ảnh và kết quả nằm trong thẻ này đến khi xóa hoặc đóng. Tải về nếu muốn lưu. Clothsy giữ ảnh tải lên tối đa 35 ngày và bản kiểm tra 90 ngày. Để xóa sớm, liên hệ ',
+          )}
+          <a href="mailto:support@fabricvton.com">support@fabricvton.com</a>.
+        </p>
+      )}
+      {!result && !recovering && !choosing && (
         <>
           {!busy && limit > 1 && (
             <button
@@ -853,6 +913,38 @@ export function Try({
               {checkEach && <Check />}
               {t('Review each step before continuing', 'Duyệt ảnh sau từng bước')}
             </button>
+          )}
+          {!busy && (
+            <div className="receiptOptions">
+              <button
+                type="button"
+                className="chip keepReceipt"
+                aria-pressed={keepReceipt}
+                onClick={() => optIn(!keepReceipt)}
+              >
+                {keepReceipt && <Check />}
+                {t('Recover after reload · 30 min', 'Lấy lại khi tải lại trang · 30 phút')}
+              </button>
+              <p className="muted">
+                {t(
+                  'Optional. Save step IDs in this tab only, without photos. Reopen by refreshing the page.',
+                  'Tùy chọn lưu mã bước trong thẻ này, không lưu ảnh. Tải lại trang để lấy ảnh.',
+                )}
+              </p>
+            </div>
+          )}
+          {retry && !busy && (
+            <label className="consent refundAction">
+              <input
+                type="checkbox"
+                checked={retryConfirmed}
+                onChange={(e) => approveRetry(e.target.checked)}
+              />
+              {t(
+                'The previous step failed and its slot was released. I authorize a fresh attempt that may use a new credit.',
+                'Bước trước thất bại và đã trả lại chỗ. Tôi đồng ý thử lại và có thể tốn một lượt mới.',
+              )}
+            </label>
           )}
           <label className="consent">
             <input
@@ -866,17 +958,6 @@ export function Try({
               'Tôi đã thành niên và có quyền sử dụng các ảnh này. Tôi đồng ý để Clothsy thử lần lượt mọi món trong danh sách trên ảnh của mình và giữ bản kiểm tra 90 ngày.',
             )}
           </label>
-          <details>
-            <summary>{t('Judge access', 'Lượt giám khảo')}</summary>
-            <input
-              aria-label={t('Judge code', 'Mã giám khảo')}
-              autoComplete="off"
-              placeholder={t('Access code', 'Mã truy cập')}
-              type="password"
-              value={code}
-              onChange={(e) => setCode(e.target.value.trim())}
-            />
-          </details>
           {!busy && (
             <>
               <p className="muted">
@@ -904,6 +985,11 @@ export function Try({
             </>
           )}
         </>
+      )}
+      {choosing && !mode.live && (
+        <button className="primary wide" disabled>
+          {t('AI preview offline', 'Tạm ngưng thử AI')}
+        </button>
       )}
       {result && shopping && onBag && (
         <button className="primary wide" onClick={onBag}>

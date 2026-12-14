@@ -32,7 +32,7 @@ function contrast(left, right) {
 }
 function validBasket(r) {
   if (!r.plan) return false
-  const { a, b, sizes, owned, budget, pins, first, second } = r.plan
+  const { a, b, sizes, owned, budget, pins, first, second, nextPins = [], exclude = [] } = r.plan
   const held = new Set(r.retained)
   if (
     first === second ||
@@ -45,10 +45,13 @@ function validBasket(r) {
   if (
     !Array.isArray(a) ||
     !Array.isArray(b) ||
-    !Number.isSafeInteger(budget) ||
-    budget < 0 ||
+    (budget !== null && (!Number.isSafeInteger(budget) || budget < 0)) ||
     !oneChange(a, b) ||
-    !pins.every((id) => a.includes(id))
+    !pins.every((id) => a.includes(id)) ||
+    !Array.isArray(nextPins) ||
+    !nextPins.every((id) => b.includes(id)) ||
+    !Array.isArray(exclude) ||
+    exclude.some((id) => a.includes(id) || b.includes(id))
   )
     return false
   const ids = unique(a, b)
@@ -71,9 +74,11 @@ function validBasket(r) {
     r.fitAndFiltersVerified === true &&
     bought.length > 0 &&
     bought.every(
-      (id) => byId[id].chart.some((s) => s.label === sizes[id]) && held.has(id + '/' + sizes[id]),
+      (id) =>
+        byId[id].chart.some((s) => s.label === sizes[id] && s.units > 0) &&
+        held.has(id + '/' + sizes[id]),
     ) &&
-    bought.reduce((n, id) => n + byId[id].price, 0) <= budget
+    (budget === null || bought.reduce((n, id) => n + byId[id].price, 0) <= budget)
   )
 }
 export function audit(rows, enrollment, seed, layerUsd) {

@@ -263,6 +263,11 @@ export default function Storefront({
 }) {
   const { cart, updateBag, drawer, show } = shopBag
   const quick = useRef('')
+  const [dress, setDress] = useState({})
+  const [sampleEntry, showSample] = useState(false)
+  useEffect(() => {
+    if (!wardrobe) showSample(false)
+  }, [route])
   const [cat, setCat] = useState('all'),
     [occ, setOcc] = useState(''),
     [sort, setSort] = useState('edit'),
@@ -385,6 +390,9 @@ export default function Storefront({
       }
     stored.current = stored.current.filter((x) => !ids.includes(x.fingerprint))
     keep(stored.current)
+    setDress((old) =>
+      Object.fromEntries(Object.entries(old).filter(([k]) => !ids.includes(k.split('|')[0]))),
+    )
     setPair([])
     for (const key of pending.keys()) if (ids.some((id) => key.includes(id))) pending.delete(key)
   }
@@ -546,30 +554,61 @@ export default function Storefront({
                         t('Saved pieces', 'Món đã lưu')
                       ) : vi ? (
                         <>
-                          Bộ <em>sưu tập</em>
+                          Chọn <em>món đồ</em>
                         </>
                       ) : (
                         <>
-                          The <em>collection</em>
+                          Shop <em>the pieces</em>
                         </>
                       )}
                     </h1>
                     <p>{t(...intro)}</p>
                   </div>
-                  <button
-                    className="studioTeaser"
-                    aria-label={t('Open outfit studio', 'Mở phòng phối đồ')}
-                    onClick={() => open('studio')}
-                  >
-                    <span className="duo">
-                      <img src="/img/story.webp" alt="" />
-                      <img src="/img/evening.webp" alt="" />
-                    </span>
-                    <span>
-                      <small>{t('Outfit studio', 'Phòng phối đồ')}</small>
-                      <b>{t('Office to dinner · one change', 'Công sở đến hẹn tối · đổi một món')}</b>
-                    </span>
-                  </button>
+                  {(!kept.length ||
+                    (kept.length === 2 &&
+                      kept.every((x) => x.sample) &&
+                      kept.some((x) => x.kind === 'jeans') &&
+                      kept.some((x) => x.kind === 'cardigan'))) &&
+                  !favoriteOnly ? (
+                    <button
+                      className="studioTeaser sampleEntry"
+                      onClick={() => {
+                        showSample(true)
+                        open('wardrobe/t1')
+                      }}
+                    >
+                      <span className="duo" aria-hidden="true">
+                        {['t1', 'b3', 'o2'].map((sku) => (
+                          <img key={sku} src={byId[sku].thumb} alt="" />
+                        ))}
+                      </span>
+                      <span>
+                        <small>{t('Free sample wardrobe', 'Thử tủ đồ mẫu miễn phí')}</small>
+                        <b>{t('Two looks · buy one top', 'Hai bộ · mua một áo')}</b>
+                        <span>
+                          {money(byId.t1.price)} · {t('Full AI preview', 'Thử AI cả bộ')} ·{' '}
+                          {t('3 credits', '3 lượt')}
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      className="studioTeaser"
+                      aria-label={t('Open outfit studio', 'Mở phòng phối đồ')}
+                      onClick={() => open('studio')}
+                    >
+                      <span className="duo">
+                        <img src="/img/story.webp" alt="" />
+                        <img src="/img/evening.webp" alt="" />
+                      </span>
+                      <span>
+                        <small>{t('Outfit studio', 'Phòng phối đồ')}</small>
+                        <b>
+                          {t('Office to dinner · one change', 'Công sở đến hẹn tối · đổi một món')}
+                        </b>
+                      </span>
+                    </button>
+                  )}
                 </div>
                 {searching && (
                   <div className="storeSearch">
@@ -712,6 +751,7 @@ export default function Storefront({
                   <Wardrobe
                     key={id}
                     covered={overlayOpen || !!drawer}
+                    {...{ dress, setDress, sampleEntry }}
                     t={t}
                     p={p}
                     owned={kept}
