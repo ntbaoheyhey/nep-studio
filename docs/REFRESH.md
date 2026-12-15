@@ -1,8 +1,8 @@
-# English-first storefront · 14 December 2026
+# English-first storefront · 15 December 2026
 
-The shop, Studio, Collection, Stylist, wardrobe, fitting flow, bag and label pages now use a shared palette. The fixed header uses cobalt and a yellow active tab. Pink distinguishes Stylist and saved pieces, blue identifies wardrobe controls, and mint highlights the bag total. Color always appears alongside a label or selected state. The campaign features a fictitious adult and the original flower mark. See the [asset ledger](ASSETS.md).
+The shop, Studio and wardrobe display garments against white on a light blue page. Yellow highlights **Mix & match**. The cobalt header carries Nếp’s folded bow. On desktop, Studio keeps the whole editorial image above the occasion switch and sizes both to the available window height. The [asset ledger](ASSETS.md) documents the illustration and photography.
 
-![Shop, filter panel, personal wardrobe and Studio](screenshots/shop/navigation.jpg)
+![Shop, Mix & match, personal wardrobe and outfit board](screenshots/shop/navigation.jpg)
 
 ## Choosing a piece
 
@@ -14,14 +14,18 @@ Chrome reported DM Sans and Arial in all five Vietnamese navigation labels on th
 
 A fresh browser starts in English regardless of its locale. **VI** selects Vietnamese, **EN** returns to English, and the setting persists on this device. Search hides the campaign while open. Product cards reserve space for both actions. The wardrobe and try-on forms load on demand. Sample photos, personal uploads and try-on results are separate paths.
 
-## Release checks
+## Visual checks on 15 December
+
+The [style test](../qa/style.mjs) checks the demo label in English and Vietnamese, white product backgrounds, unfiltered catalogue images and centered fit choices. It verifies the full Studio image and switch for Office and Dinner at seven viewport sizes per browser, from landscape 844 × 390 to 1920 × 1080. The first view at 1366 × 768 now shows the full [Studio photo and both occasions](screenshots/shop/studio.jpg). These checks use Chrome and WebKit with simulated allowances.
+
+## Release checks from 14 December
 
 - 112 automated Node tests and 18 primary garment image checks passed. The production build and TypeScript checks passed.
 - All 19 browser suites passed on Chrome and WebKit locally. Navigation covered two languages and 12 viewports per engine. Header movement and return-position error were 0 px. Keyboard checks covered 1,086 focus stops. Style, keyboard and navigation tests passed again after a final filter spacing adjustment.
 - The new [style regression test](../qa/style.mjs) checks the fresh language, saved preference, rendered fonts, control bounds and multi-color stock filters. The test narrows four red or green items to three in XS and restores the grid after a product visit. It also runs automated accessibility checks at 390 px.
 - The local fixture completed a five-item chain with two accessories. No billable render, private portrait or real camera was used in this review. Live image fidelity and physical-device usability still require separate checks.
 
-## Local performance comparison
+## Local performance comparison from 14 December
 
 Each cell is the median of seven cold Chrome contexts per production build. The comparison alternated the old and new versions in English. Chrome requested a 3× CPU slowdown, 60 ms network latency and 10 Mbit/s downstream. The allowance endpoint always returned two simulated credits. These lab observations cannot establish real network or customer performance.
 

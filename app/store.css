@@ -2,7 +2,7 @@
 .store {
   --hair: var(--rule);
   --dim: var(--muted);
-  background: var(--surface);
+  background: var(--canvas);
   min-height: 100svh;
 }
 .store [hidden] {
@@ -78,7 +78,7 @@
   border-radius: 24px;
 }
 .catTabs button {
-  background: var(--paper);
+  background: var(--surface);
 }
 .catTabs button:hover {
   background: var(--accent-soft);
@@ -94,6 +94,7 @@
 }
 .filterNav {
   font-weight: 675;
+  background: var(--surface);
   border: 1px solid var(--rule);
   gap: 8px;
 }
@@ -116,6 +117,8 @@
   --frame: 109cqw;
   --edge: 10px;
   container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   position: relative;
   min-width: 0;
 }
@@ -152,6 +155,7 @@
   height: var(--frame);
   content-visibility: auto;
   border-radius: 18px;
+  box-shadow: 0 3px 12px rgb(19 47 126 / 4%);
 }
 .itemFrame img,
 .detailFrame > img {
@@ -179,7 +183,7 @@
   top: var(--edge);
   z-index: 1;
   color: var(--ink);
-  background: white;
+  background: var(--paper);
 }
 .starItem[aria-pressed='true'],
 .favorite[aria-pressed='true'] {
@@ -190,59 +194,67 @@
   background: var(--blush);
 }
 .quickPair {
+  width: 100%;
   max-width: calc(54% - var(--edge) - 3px);
   position: absolute;
   top: calc(var(--frame) - 44px - var(--edge));
   right: var(--edge);
-  background: var(--action);
-  color: white;
-  padding: 0 clamp(9px, 4cqw, 16px);
-  gap: 6px;
+  background: var(--yellow);
+  color: var(--ink);
+  padding: 0 4px;
+  gap: 5px;
   border-radius: 24px;
   min-height: 44px;
   font-size: 0.875rem;
   line-height: 1.2;
-  font-weight: 680;
+  font-weight: 740;
+  text-align: center;
   text-wrap: balance;
 }
 .quickTry {
   max-width: calc(46% - var(--edge) - 3px);
   left: var(--edge);
   right: auto;
-  background: white;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
   color: var(--action);
 }
 .quickPair:hover {
-  background: var(--action-hover);
-  color: white;
+  background: var(--pink);
+  color: var(--ink);
 }
 .quickTry:hover {
-  color: var(--ink);
-  background: var(--yellow);
+  color: white;
+  background: var(--brand);
 }
 .quickPair svg {
   width: 17px;
   height: 17px;
 }
 
-@container (max-width: 275px) {
-  .quickPair {
-    width: 100%;
-    padding-inline: 4px;
-  }
+@container (max-width: 282px) {
   .quickPair svg {
     display: none;
   }
 }
-@container (max-width: 196px) {
+@container (max-width: 226px) {
   .quickPair {
     font-size: 0.8125rem;
+  }
+}
+@container (max-width: 196px) {
+  .quickPair {
+    font-size: clamp(0.75rem, 7.2cqw, 0.8125rem);
     padding-inline: 3px;
     border-radius: 16px;
-    letter-spacing: -0.015em;
   }
   .starItem {
-    background: radial-gradient(circle, white 54%, transparent 56%);
+    background: radial-gradient(circle, var(--paper) 54%, transparent 56%);
+  }
+}
+@container (max-width: 157px) {
+  .quickPair span {
+    max-width: 4em;
   }
 }
 @container (max-width: 165px) {
@@ -254,6 +266,9 @@
   /* The stretched product button receives both pointer events, including its pressed state. */
   pointer-events: none;
   display: grid;
+  flex: 1;
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
   position: relative;
   justify-items: start;
   margin-top: 15px;
@@ -267,8 +282,9 @@
 }
 .skuInfo strong {
   font-size: 1.035rem;
-  font-weight: 720;
-  letter-spacing: -0.012em;
+  font-weight: 690;
+  letter-spacing: normal;
+  word-spacing: 0.035em;
 }
 .skuInfo > span {
   font-size: 0.96rem;
@@ -289,6 +305,18 @@
   position: absolute;
   right: 2px;
   top: 1px;
+}
+/* Keep the first row's names and prices near the fold on short laptops. */
+@media (min-width: 1041px) and (max-height: 852px) {
+  .shopItem {
+    --frame: clamp(84cqw, 100svh - 482px, 109cqw);
+  }
+  .catalogueBar {
+    margin-bottom: 10px;
+  }
+  .skuInfo {
+    margin-top: 10px;
+  }
 }
 .empty {
   display: flex;
@@ -344,7 +372,6 @@
   height: 82%;
 }
 .detailFrame .starItem {
-  background: #ffffffc7;
   right: 18px;
   top: 18px;
 }
@@ -360,6 +387,9 @@
 .closetHeader h1 {
   font-size: clamp(2.55rem, 3.75vw, 3.6rem);
   margin: 15px 0 10px;
+  letter-spacing: 0;
+  word-spacing: 0.045em;
+  font-weight: 810;
 }
 #product-title:focus,
 #store-sizes:focus,
@@ -388,15 +418,16 @@
   width: 100%;
   min-height: 84px;
   border-radius: 14px;
-  background: var(--blush);
+  background: var(--yellow);
   padding: 15px 19px;
   margin: 24px 0;
   gap: 14px;
-  color: var(--action);
+  color: var(--ink);
   text-align: left;
 }
 .pairCTA:hover {
   background: var(--pink);
+  color: var(--ink);
 }
 .pairCTA > span:nth-child(2) {
   display: grid;
@@ -404,8 +435,7 @@
 }
 .pairCTA b {
   font-size: 1.05rem;
-  font-weight: 680;
-  letter-spacing: -0.02em;
+  font-weight: 760;
 }
 .pairCTA span span {
   font-size: 0.9rem;
@@ -439,6 +469,7 @@
   gap: 8px;
 }
 .sizeOptions button {
+  background: var(--surface);
   min-width: 0;
   border: 1px solid var(--color-control);
   border-radius: 8px;
@@ -483,7 +514,6 @@
   height: 121px;
   padding: 8px;
   object-fit: contain;
-  mix-blend-mode: multiply;
 }
 .bagRow > button {
   background: var(--tile);
@@ -528,7 +558,6 @@
   height: 72px;
   flex: none;
   object-fit: contain;
-  mix-blend-mode: multiply;
 }
 .anchorItem > span,
 .anchorItem > div {
@@ -812,7 +841,7 @@
     padding: 0;
     gap: 0;
     min-width: 44px;
-    background: var(--paper);
+    background: var(--surface);
     border-color: transparent;
   }
   .filterNav i {
@@ -1118,7 +1147,7 @@
   font-weight: 590;
 }
 .pairChoices {
-  background: var(--tile);
+  background: var(--paper);
   padding: 4px;
   border-radius: 12px;
   margin-top: 13px;
@@ -1379,7 +1408,7 @@
   aspect-ratio: 1/1.17;
   border-radius: 15px;
   margin-bottom: 10px;
-  background: white;
+  background: var(--tile);
   isolation: isolate;
 }
 .mixSwatch img {
@@ -1387,9 +1416,6 @@
   width: 80%;
   height: 80%;
   object-fit: contain;
-}
-.extraSample {
-  background: var(--blush);
 }
 .extraSample img:first-child {
   width: 61%;
@@ -1406,7 +1432,7 @@
   transform: rotate(9deg);
 }
 .styledSample {
-  background: var(--yellow);
+  box-shadow: 0 0 0 3px var(--yellow);
 }
 .styledSample .top {
   top: 5%;
@@ -1451,7 +1477,7 @@
 }
 .capturePanel .demoWardrobe {
   border: none;
-  background: var(--lemon);
+  background: var(--yellow);
   border-radius: 16px;
   min-height: 58px;
   color: var(--ink);
@@ -1460,7 +1486,7 @@
   margin-bottom: 0;
 }
 .capturePanel .demoWardrobe:hover {
-  background: var(--yellow);
+  background: var(--pink);
 }
 .mixStart .localNote {
   justify-content: center;
@@ -1492,7 +1518,8 @@
 .outfitCheck .flatCombo {
   border-radius: 16px;
   padding: 10px 6px;
-  background: var(--ice);
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 .flatCombo figure {
   min-width: 0;

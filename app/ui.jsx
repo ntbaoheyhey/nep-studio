@@ -245,7 +245,7 @@ export function Profile({
             </label>
           ))}
         </div>
-        <div className="chips">
+        <div className="chips fitOptions">
           {['slim', 'regular', 'relaxed'].map((k) => (
             <button
               type="button"

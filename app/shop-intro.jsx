@@ -1,4 +1,4 @@
-import { Shirt, Sparkles } from 'lucide-react'
+import { Layers, Shirt, Sparkles } from 'lucide-react'
 import { warmWardrobe } from './deferred'
 
 function CampaignArt() {
@@ -13,7 +13,8 @@ function CampaignArt() {
           stroke="var(--cobalt)"
           strokeWidth="9"
           strokeLinecap="round"
-          d="M399 192C430 142 469 250 482 180S398 143 454 198Q479 221 555 150"
+          strokeLinejoin="round"
+          d="M422 216C405 120 462 123 456 165C494 107 551 177 422 216Q493 202 555 132"
         />
         <path
           stroke="white"
@@ -22,6 +23,7 @@ function CampaignArt() {
           d="M106 45L76 23M95 66L54 61M131 29L121 6"
         />
         <path
+          className="campaignStars"
           fill="#fff"
           d="M49 125 Q56 168 91 169Q55 175 49 214Q41 175 8 169Q43 164 49 125M84 111Q85 127 103 129Q85 132 84 147Q81 132 66 129Q82 126 84 111"
         />
@@ -40,7 +42,6 @@ function CampaignArt() {
         srcSet="/img/pop-408.webp 408w, /img/pop-656.webp 656w"
         sizes="(max-width: 480px) 50vw, (max-width: 930px) 245px, 320px"
       />
-      <img className="campaignSticker" src="/favicon.svg" alt="" />
     </div>
   )
 }
@@ -76,10 +77,16 @@ export function ShopIntro({ t, mode, saved, sample, start, studio }) {
     <div className="shopTitle">
       <div className="campaign">
         <CampaignArt />
+        {sample && (
+          <span className="sampleLabel">
+            <Layers aria-hidden="true" />
+            {t('Mix & match demo', 'Phối đồ mẫu')}
+          </span>
+        )}
         <h1>
-          {t('Find your ', 'Hôm nay ')}
+          {sample ? t('One top, ', 'Một áo, ') : t('Find your ', 'Hôm nay ')}
           <em>
-            {t('look', 'mặc gì?')}
+            {sample ? t('two looks', 'hai kiểu') : t('look', 'mặc gì?')}
             <svg aria-hidden="true" viewBox="0 0 240 20" preserveAspectRatio="none">
               <path
                 d="M5 16Q102 -3 235 10Q153 7 66 17"
@@ -95,8 +102,8 @@ export function ShopIntro({ t, mode, saved, sample, start, studio }) {
         <p>
           {sample
             ? t(
-                'Style one top two ways with our sample wardrobe.',
-                'Một áo, hai cách phối với tủ đồ mẫu của Nếp.',
+                'Pair our red tank with jeans, then add a cardigan for dinner.',
+                'Phối áo đỏ với quần jean, rồi khoác thêm cardigan cho buổi tối.',
               )
             : t(
                 'From office to dinner with one change.',
@@ -126,7 +133,7 @@ export function ShopIntro({ t, mode, saved, sample, start, studio }) {
       <p className="previewNote">
         {sample && room > 0 ? (
           <>
-            <b>{t('AI try-on', 'Thử ảnh AI')}</b>
+            <b>{t('Optional AI try-on', 'Thử ảnh AI tùy chọn')}</b>
             <span>
               {' '}
               · {example} · {t(room + ' left', 'Còn ' + room + ' lượt')}

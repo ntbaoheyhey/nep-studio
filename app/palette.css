@@ -44,7 +44,7 @@
 }
 .chip[aria-pressed='true'],
 .own[aria-pressed='true'] {
-  background: var(--lemon);
+  background: var(--yellow);
   color: var(--ink);
   border-color: var(--action);
   box-shadow: inset 0 0 0 1px var(--action);
@@ -54,6 +54,17 @@
 .link,
 .chip {
   font-weight: 650;
+}
+.chips.fitOptions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.fitOptions .chip {
+  display: grid;
+  place-items: center;
+  padding: 6px 2px 8px;
+  margin: 0;
 }
 .switch [aria-pressed='true'],
 .segments [aria-pressed='true'] {
@@ -99,7 +110,7 @@
   border-color: var(--action);
 }
 .editor .row .swap {
-  background: var(--accent-soft);
+  background: var(--surface);
   border-color: transparent;
   color: var(--action);
 }
@@ -116,16 +127,6 @@
 }
 .studio .favorite:not([aria-pressed='true']) {
   color: var(--ink);
-}
-.detailFrame,
-.labelImage,
-.flatCombo,
-.anchorItem img {
-  background: var(--paper);
-}
-.detailFrame > img,
-.labelImage img {
-  mix-blend-mode: darken;
 }
 .detailPrice b,
 .labelVariant b,
@@ -185,40 +186,14 @@
   opacity: 0.66;
 }
 
-/* Only isolated catalogue thumbnails use the colored paper background. */
-:is(.shopItem, .tile, .row):nth-child(4n + 1) {
-  --mat: var(--ice);
-}
-:is(.shopItem, .tile, .row):nth-child(4n + 2) {
-  --mat: var(--lemon);
-}
-:is(.shopItem, .tile, .row):nth-child(4n + 3) {
-  --mat: var(--blush);
-}
-:is(.shopItem, .tile, .row):nth-child(4n + 4) {
-  --mat: var(--mint);
-}
-.itemFrame,
-.tile .swatch,
-.row .swatch {
-  background: var(--mat, var(--tile));
-  isolation: isolate;
-}
+/* Only the two overlapping examples need transparent space between layers. */
 .photoFilters {
   position: absolute;
   width: 0;
   height: 0;
   pointer-events: none;
 }
-.mixSwatch img,
-.closet img[data-sample],
-.dayButton img[src^='/img/'],
-.flatCombo img[src^='/img/'],
-.itemFrame img,
-.tile .swatch img,
-.row .swatch img,
-.edits img {
-  mix-blend-mode: normal;
+:is(.extraSample, .styledSample) img {
   filter: url('#white-backdrop');
 }
 @media (prefers-reduced-motion: no-preference) {

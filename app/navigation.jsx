@@ -84,7 +84,7 @@ export function SiteHeader({
       <header className="siteHeader">
         <div className="bar">
           <button className="logo" aria-label="Nếp" onClick={() => activate('home')}>
-            <img src="/favicon.svg" alt="" width="40" height="40" />
+            <img src="/nep-bow.svg" alt="" width="40" height="40" />
             Nếp
           </button>
           <nav aria-label={t('Main navigation', 'Điều hướng chính')}>

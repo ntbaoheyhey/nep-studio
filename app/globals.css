@@ -2,35 +2,36 @@
   box-sizing: border-box;
 }
 :root {
-  /* Full-strength swatches for the brand, pale mixes for surfaces behind text. */
-  --cobalt: #0025cc;
-  --blue: #0575f7;
+  /* Keep the fabric on neutral white. Color belongs to the canvas and controls. */
+  --cobalt: #0024bd;
+  --blue: #004bff;
   --sky: #38b6ff;
-  --pink: #ff99d8;
-  --yellow: #ffde59;
-  --tangerine: #ff6636;
-  --green: #2f9e54;
-  --brand: color-mix(in srgb, var(--cobalt) 55%, var(--blue));
+  --pink: #ff80bd;
+  --yellow: #ffd21a;
+  --tangerine: #ff5a28;
+  --green: #00bf7b;
+  --brand: #083de1;
   --action: var(--cobalt);
   --action-hover: #001b99;
-  --accent-soft: color-mix(in srgb, var(--blue) 10%, white);
-  --blush: color-mix(in srgb, var(--pink) 32%, white);
-  --lemon: color-mix(in srgb, var(--yellow) 36%, white);
-  --mint: color-mix(in srgb, var(--green) 15%, white);
-  --ice: color-mix(in srgb, var(--sky) 17%, white);
-  --peach: color-mix(in srgb, var(--tangerine) 17%, white);
+  --accent-soft: color-mix(in srgb, var(--blue) 14%, white);
+  --blush: color-mix(in srgb, var(--pink) 50%, white);
+  --lemon: color-mix(in srgb, var(--yellow) 56%, white);
+  --mint: color-mix(in srgb, var(--green) 26%, white);
+  --ice: color-mix(in srgb, var(--sky) 32%, white);
+  --peach: color-mix(in srgb, var(--tangerine) 28%, white);
   --ink: #11142a;
-  --muted: #505467;
-  --rule: #dee2ec;
+  --muted: #414865;
+  --rule: #cbd4eb;
+  --canvas: #ebf1ff;
   --surface: #fff;
-  --paper: #f3f5fa;
-  --tile: #f5f5f6;
-  --color-control: #767c90;
-  --positive: #146136;
-  --alert: #aa2236;
+  --paper: #f1f4ff;
+  --tile: #fff;
+  --color-control: #69718a;
+  --positive: #07502e;
+  --alert: #97102f;
   --display: 'Nunito Variable', system-ui, sans-serif;
   --body: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-  background: var(--surface);
+  background: var(--canvas);
   color: var(--ink);
   font: 475 100%/1.5 var(--body);
   font-synthesis: none;
@@ -109,9 +110,9 @@ h1,
 h2,
 .logo {
   font-family: var(--display);
-  font-weight: 880;
-  line-height: 1.13;
-  letter-spacing: -0.032em;
+  font-weight: 850;
+  line-height: 1.16;
+  letter-spacing: -0.012em;
 }
 h1 {
   font-size: clamp(2.7rem, 4.1vw, 4.25rem);
@@ -127,7 +128,7 @@ h2 {
 }
 h3 {
   font-size: 1.06rem;
-  letter-spacing: -0.025em;
+  letter-spacing: normal;
   font-weight: 620;
 }
 small {
@@ -175,7 +176,7 @@ footer,
   font-size: 2.95rem;
   color: var(--action);
   font-weight: 1000;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.025em;
   padding-right: 6px;
   padding-top: 8px;
 }
@@ -240,22 +241,20 @@ nav button svg,
 }
 .studio {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: clamp(44px, 6vw, 94px);
-  padding: 36px 0 48px;
-  align-items: center;
+  gap: clamp(36px, 5vw, 76px);
+  justify-content: center;
+  align-items: start;
 }
 .visual {
   position: relative;
-  align-self: stretch;
-  min-height: 580px;
+  min-width: 0;
 }
 .look {
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: 18px;
-  background: var(--paper);
+  background: var(--tile);
   isolation: isolate;
 }
 .scene,
@@ -325,12 +324,11 @@ nav button svg,
   justify-content: center;
   padding: 14% 6% 16%;
   gap: 3%;
-  background: var(--paper);
+  background: var(--tile);
   flex-wrap: wrap;
 }
 .board img {
   object-fit: contain;
-  mix-blend-mode: multiply;
   width: 46%;
   max-height: 96%;
 }
@@ -351,7 +349,7 @@ nav button svg,
   grid-column: 1;
 }
 .editor {
-  padding: 7px 1vw 0 0;
+  padding: 0;
 }
 .eyebrow,
 .rowhead,
@@ -423,7 +421,6 @@ footer {
   width: 88%;
   height: 88%;
   object-fit: contain;
-  mix-blend-mode: multiply;
 }
 .info {
   display: grid;
@@ -435,9 +432,9 @@ footer {
   font-size: 0.75rem;
 }
 .info strong {
-  font-weight: 600;
+  font-weight: 660;
   font-size: 1.08rem;
-  letter-spacing: -0.025em;
+  letter-spacing: normal;
 }
 .info span {
   color: var(--muted);
@@ -512,7 +509,8 @@ footer {
   margin-top: 18px;
 }
 .edits button {
-  background: var(--lemon);
+  --ribbon: var(--lemon);
+  background: var(--tile);
   border-radius: 13px;
   overflow: hidden;
   position: relative;
@@ -522,25 +520,24 @@ footer {
   text-align: left;
 }
 .edits button:nth-child(2) {
-  background: var(--blush);
+  --ribbon: var(--blush);
 }
 .edits button:nth-child(3) {
-  background: var(--peach);
+  --ribbon: var(--peach);
 }
 .edits button:nth-child(4) {
-  background: var(--mint);
+  --ribbon: var(--mint);
 }
 .edits button:nth-child(5) {
-  background: var(--ice);
+  --ribbon: var(--ice);
 }
 .edits img {
   position: absolute;
-  width: 57%;
-  height: 98%;
-  right: -9%;
-  bottom: -8%;
+  width: 46%;
+  height: 86%;
+  right: 2%;
+  bottom: 5%;
   object-fit: contain;
-  mix-blend-mode: multiply;
   transform: rotate(9deg);
   transition: transform 0.25s;
 }
@@ -548,10 +545,12 @@ footer {
   transform: scale(1.1) rotate(4deg);
 }
 .edits span {
-  font: 880 1.37rem/1.15 var(--display);
-  max-width: 55%;
+  font: 820 clamp(1rem, 1.26vw, 1.18rem)/1.22 var(--display);
+  max-width: 100%;
   z-index: 1;
-  letter-spacing: -0.025em;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--ribbon);
 }
 footer {
   font-size: 0.85rem;
@@ -654,6 +653,8 @@ figcaption {
   padding: 7px 13px;
   border-radius: 24px;
   font-size: 0.89rem;
+  line-height: 1.25;
+  text-align: center;
 }
 .chip svg {
   width: 17px;
@@ -956,7 +957,7 @@ article .secondary {
   margin-top: clamp(20px, 6vw, 64px);
 }
 .labelImage {
-  background: var(--paper);
+  background: var(--tile);
   border-radius: 16px;
   display: grid;
   place-items: center;
@@ -965,7 +966,6 @@ article .secondary {
 .labelImage img {
   width: 100%;
   max-height: min(50dvh, 450px);
-  mix-blend-mode: multiply;
   object-fit: contain;
 }
 .labelDetails h1 {
@@ -1016,15 +1016,6 @@ article .secondary {
   }
 }
 @media (min-width: 1250px) {
-  .visual {
-    min-height: 650px;
-  }
-  .editor {
-    padding-right: 2vw;
-  }
-  .studio {
-    padding-top: 42px;
-  }
   .swatch {
     width: 93px;
     height: 101px;
@@ -1039,7 +1030,6 @@ article .secondary {
 @media (max-width: 980px) {
   .studio {
     gap: 30px;
-    grid-template-columns: 1fr 1.05fr;
   }
   .editor {
     padding: 0;
@@ -1101,6 +1091,7 @@ article .secondary {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
     padding: 16px 0 22px;
     gap: 16px;
   }

@@ -11,14 +11,13 @@ export const metadata: Metadata = {
   title: 'Nếp · Shop & style',
   description:
     'Discover clothing, pair a piece with your own wardrobe and try on a look in English or Vietnamese.',
-  icons: { icon: '/favicon.svg' },
+  icons: { icon: '/nep-bow.svg' },
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body>
-        {/* Only knock out the near-white studio backdrop on catalogue thumbnails.
-            Colored card surfaces must not tint fabric, especially light denim. */}
+        {/* Clear the space between overlapping pieces in the Mix & match illustration. */}
         <svg width="0" height="0" aria-hidden="true" className="photoFilters">
           <defs>
             <filter

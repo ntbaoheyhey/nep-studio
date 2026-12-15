@@ -1,15 +1,15 @@
 /* Keep the shop shortcut in the first view, even when a credit count arrives late. */
 .shopTitle {
   position: relative;
-  padding-block: 22px 0;
+  padding-block: 18px 0;
 }
 .campaign {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: color-mix(in srgb, var(--pink) 70%, white);
-  min-height: clamp(220px, 18vw, 248px);
-  padding: clamp(24px, 2.2vw, 32px) 4%;
+  background: var(--pink);
+  min-height: clamp(208px, 16vw, 236px);
+  padding: clamp(18px, 1.5vw, 24px) 4%;
   border-radius: 24px;
   display: grid;
   align-content: center;
@@ -33,26 +33,34 @@
 }
 .campaignModel {
   position: absolute;
-  height: 116%;
+  height: 112%;
   width: auto;
   max-width: none;
   left: 49%;
   transform: translateX(-50%);
-  top: 0;
+  top: 2%;
 }
-.campaignSticker {
-  position: absolute;
-  width: 18%;
-  right: 13%;
-  top: 52%;
-  transform: rotate(26deg);
-  filter: drop-shadow(0 2px 0 white) drop-shadow(0 -2px 0 white);
+.sampleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-transform: uppercase;
+  font-size: 0.8125rem;
+  letter-spacing: 0.11em;
+  font-weight: 790;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+.sampleLabel svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.3;
 }
 .campaign h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 5.1vw, 4.7rem);
-  font-weight: 965;
-  letter-spacing: -0.038em;
+  font-size: clamp(2.35rem, 4.72vw, 4rem);
+  font-weight: 930;
+  letter-spacing: -0.02em;
   line-height: 1.12;
 }
 .campaign h1 em {
@@ -69,9 +77,10 @@
   z-index: -1;
 }
 .campaign p {
-  margin: 10px 0 20px;
-  font-size: clamp(0.94rem, 1.25vw, 1.125rem);
-  font-weight: 570;
+  margin: 10px 0 15px;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  font-weight: 550;
+  text-wrap: pretty;
 }
 .sampleActions {
   display: flex;
@@ -122,16 +131,31 @@
   font-size: clamp(2rem, 4vw, 3.5rem);
   margin: 0 0 5px;
 }
+@media (min-width: 1041px) and (max-height: 852px) {
+  .shopTitle {
+    padding-top: 14px;
+  }
+  .campaign {
+    min-height: 196px;
+    padding-block: 15px;
+  }
+  .campaign h1 {
+    font-size: min(4.6vw, 3.5rem);
+  }
+  .campaign p {
+    margin: 8px 0 12px;
+    font-size: 1rem;
+  }
+  .previewNote {
+    margin-top: 9px;
+  }
+}
 @media (max-width: 1000px) {
   .campaign {
     grid-template-columns: 60%;
   }
   .campaignArt {
     width: 41%;
-  }
-  .campaignSticker {
-    right: 5%;
-    width: 22%;
   }
   .campaignAction {
     padding-inline: 16px;
@@ -141,7 +165,7 @@
     font-size: 0.83rem;
   }
   .campaign p {
-    font-size: 0.92rem;
+    line-height: 1.35;
   }
 }
 @media (max-width: 780px) {
@@ -156,13 +180,24 @@
   }
   .campaign h1 {
     line-height: 1.05;
-    font-size: clamp(2rem, 9vw, 2.7rem);
+    font-size: clamp(1.75rem, 8.6vw, 2.7rem);
+  }
+  .sampleLabel {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  .sampleLabel svg {
+    width: 14px;
+    height: 14px;
   }
   .campaign h1 em {
     display: block;
     width: max-content;
   }
   .campaign p,
+  .campaignStars,
   .fullNote {
     display: none;
   }
@@ -179,13 +214,8 @@
     width: 177%;
     max-width: none;
     height: 100%;
-    left: -28%;
+    left: -20%;
     top: -6%;
-  }
-  .campaignSticker {
-    right: 8%;
-    top: 65%;
-    width: 27%;
   }
   .sampleActions {
     flex-direction: column;
@@ -194,9 +224,7 @@
     font-size: 0.78rem;
   }
   .campaignAction {
-    margin-top: 14px;
-  }
-  .campaignAction {
+    margin-top: 16px;
     font-size: 0.875rem;
     padding: 9px 14px;
     min-height: 44px;
@@ -225,7 +253,8 @@
   }
 }
 @media (max-width: 360px) {
-  .campaignAction svg {
+  .campaignAction svg,
+  .sampleLabel svg {
     display: none;
   }
   .campaign {
@@ -233,17 +262,17 @@
     min-height: 165px;
   }
   .campaign h1 {
-    font-size: 1.88rem;
+    font-size: 1.77rem;
   }
   .campaignModel {
-    width: 134%;
-    left: 63%;
+    width: 130%;
+    left: 66%;
   }
   .sampleActions,
   .previewNote {
     font-size: 0.75rem;
   }
-  .sampleActions {
-    letter-spacing: -0.02em;
+  .sampleLabel {
+    letter-spacing: 0.02em;
   }
 }

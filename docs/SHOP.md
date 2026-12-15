@@ -4,6 +4,10 @@
 
 The store starts with products. The phone grid has two columns and a wide screen has four. A shopper can go straight from a product to a sized bag line. Using the camera is optional. The header keeps the same bag and saved products across Shop and Studio. Studio has separate named actions for saved looks and its shopping list. Confirm sizes before transferring a plan to the bag. All labels are fictional and checkout handoffs remain simulations.
 
+## Try a sample outfit
+
+**One top, two looks** is a guided demo. Choose **Try sample looks** to start with the same red tank, jeans and cardigan every time. To start from a different product, use the yellow **Mix & match** button on its card. The styling demo works without a portrait or AI credits.
+
 ## Search by color and size
 
 **Filter & sort** accepts multiple color families and one in-stock size. The swatches come from the catalogue. Selecting Red and Green shows both families. Selecting XS narrows them to three pieces because the green sweater is sold out in that size. Clear a single filter above the grid, or clear the full selection. The size filter does not choose a purchase size or override measurement guidance.

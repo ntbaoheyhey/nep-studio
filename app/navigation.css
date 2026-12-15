@@ -51,11 +51,11 @@ main:has(> .studio) {
   line-height: 1;
   font-size: 2.5rem;
   padding: 0;
-  gap: 6px;
+  gap: 8px;
   color: white;
 }
 .logo img {
-  width: 0.94em;
+  width: 1.08em;
   height: auto;
   transition: transform 0.18s ease-out;
 }
@@ -162,6 +162,7 @@ main:has(> .studio) {
 }
 .store .catalogueBar,
 .store .crumbs {
+  --chrome-bg: var(--canvas);
   position: sticky;
   top: var(--mast-height);
   z-index: 10;
@@ -238,6 +239,11 @@ main:has(> .studio) {
 }
 .store .detailFrame {
   top: calc(var(--mast-height) + var(--rail-height) + 18px);
+}
+@media (min-width: 781px) {
+  .store .detailFrame {
+    max-height: max(180px, calc(100svh - var(--mast-height) - var(--rail-height) - 40px));
+  }
 }
 .store .itemOpen,
 .store .quickPair,
@@ -427,7 +433,6 @@ html:has(.navDialog[open]) {
   .siteHeader .tools {
     gap: 0;
   }
-  .siteHeader .logo img,
   .siteHeader nav [data-section='chat'] svg {
     display: none;
   }
@@ -435,7 +440,9 @@ html:has(.navDialog[open]) {
     --nav-pad: 4px;
   }
   .siteHeader .logo {
-    font-size: 2rem;
+    /* Leave the five 44px controls intact at 320px. */
+    font-size: clamp(1.4375rem, calc((92vw - 225px) / 3), 2rem);
+    gap: 3px;
   }
   .siteHeader nav button {
     font-size: 0.84rem;
@@ -538,7 +545,7 @@ html:has(.navDialog[open]) {
   border-bottom: 1px solid var(--rule);
 }
 .savedPiece img {
-  background: var(--paper);
+  background: var(--tile);
   border-radius: 10px;
   width: 56px;
   height: 64px;
@@ -639,7 +646,7 @@ html:has(.navDialog[open]) {
 .dayButton {
   flex-direction: column;
   width: 100%;
-  background: var(--paper);
+  background: var(--tile);
   border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 8px 4px;
@@ -658,6 +665,8 @@ html:has(.navDialog[open]) {
   height: 94px;
   justify-content: center;
   align-items: center;
+  background: var(--tile);
+  border-radius: 8px;
 }
 .dayButton img {
   min-width: 0;
@@ -806,7 +815,7 @@ html:has(.navDialog[open]) {
   margin-block: 11px;
 }
 .planThumbs .swatch {
-  background: var(--chrome-bg);
+  background: var(--tile);
   border-radius: 7px;
 }
 .savedPlan .secondary {

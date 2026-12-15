@@ -5,7 +5,7 @@ Generated with the built-in OpenAI image generation tool for this project on 13 
 - public/img/story.webp and evening.webp show a fictitious adult in t1 and b1, with o1 added for the second image. These are labeled campaign illustrations, never a Clothsy result or consented upload.
 - public/img/t1 through t6, b1 through b6, o1 through o6, in JPEG (primary) and WebP (display), correspond to the positions in each source sheet in reading order. All 18 are isolated and checked separately. Only primary JPEGs reach Clothsy.
 - The shop campaign uses [408 px](../public/img/pop-408.webp) and [656 px](../public/img/pop-656.webp) WebP exports of a single generated advertisement featuring a fictitious adult. The image illustrates a styling idea. It does not come from the fitting engine.
-- The flower mark, decorative shapes and the pose diagram were drawn for Nếp. Icons come from lucide-react under ISC. [Nunito](Nunito-LICENSE.txt) and [Plus Jakarta Sans](Plus-Jakarta-Sans-LICENSE.txt) come from Fontsource under the SIL Open Font License. The old DM Sans and Newsreader notices remain for archived materials. No recorded music or customer photographs are included.
+- The [folded bow](../public/nep-bow.svg), decorative shapes and pose diagram were drawn for Nếp. The bow replaced the flower used in earlier screenshots. Icons come from lucide-react under ISC. [Nunito](Nunito-LICENSE.txt) and [Plus Jakarta Sans](Plus-Jakarta-Sans-LICENSE.txt) come from Fontsource under the SIL Open Font License. The old DM Sans and Newsreader notices remain for archived materials. No recorded music or customer photographs are included.
 
 ### Built-in prompts
 #### story

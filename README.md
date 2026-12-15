@@ -24,7 +24,7 @@ Use **Try on me** for one shop item or **Try this outfit on me** for a selected 
 
 ## Try without credits
 
-Tap **Try sample looks** on the product grid for two outfits built around one 390,000 ₫ top. Viewing the combinations costs no credits. A new three-layer AI preview needs three. At two available places, the sample starts with the affordable pair. Move the coat between appointments without swapping the dates. To use your own clothes, choose the ribbed knit tank and **Pair with my clothes**. Add one or two garment photos and choose each type to compare the local combinations. The bag counts only new products. All stores are illustrative. See the [shopping walkthrough](docs/SHOP.md).
+Tap **Try sample looks** in the **Mix & match demo** to pair a 390,000 ₫ tank with jeans, then add a cardigan for dinner. Everyone starts with the same sample wardrobe. Comparing the outfits is free. A new three-layer AI preview costs three credits. With two credits available, the demo starts with the two-piece look. To use your own clothes, choose **Mix & match** on any product. Add one or two garment photos and select the type of each piece. Only shop items count toward the bag total. See the [shopping walkthrough](docs/SHOP.md).
 
 In Studio, switch Office to Dinner to see two labeled editorial images. Compare both looks. Open an item to mark it owned. Use My fit to enter body measurements in cm. Try 86 chest, 68 waist, 92 hips and a relaxed preference. Open the shopping list to follow each fictional label’s simulated handoff. Switch to VI and try “Đi làm rồi ăn tối dưới 1,5 triệu, không váy”. Catalogue boards are compositions. Live personal renders are marked Clothsy.
 
